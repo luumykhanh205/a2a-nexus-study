@@ -1,216 +1,398 @@
-# A2A Nexus
+# A2A Nexus Study: A Multi-Agent Task Orchestration and Evidence Management Framework
 
-[![ci](https://github.com/jinwon-int/a2a-nexus/actions/workflows/ci.yml/badge.svg)](https://github.com/jinwon-int/a2a-nexus/actions/workflows/ci.yml)
+## Abstract
 
-A2A Nexus is an operator-gated A2A task and evidence control plane for safe delegated work: a broker/worker runtime plus a finalizer-ready evidence layer that helps maintainers route, inspect, and close out delegated tasks.
+This repository presents an academic study and implementation of a multi-agent task orchestration framework designed to coordinate delegated work among autonomous or semi-autonomous software agents. The system focuses on task distribution, worker registration, execution monitoring, evidence collection, and final task validation. Instead of treating agents as isolated conversational components, this project explores how multiple agents can operate within a controlled workflow where every task is tracked, verified, and auditable.
 
-It complements the public A2A protocol and SDK ecosystem rather than replacing it. Public A2A protocol and SDK work focuses on interoperable agent-to-agent surfaces; A2A Nexus focuses on the operational layer around that work — broker-managed worker registration, auditable task lifecycle evidence, source-only review bridges, isolated patch execution, and operator closeout reports.
+The main objective of this project is to examine how an Agent-to-Agent style architecture can support reliable task execution in software engineering environments. The framework introduces a broker-worker model, in which a central broker manages task lifecycle states while independent workers execute assigned tasks and submit evidence-based results. This design improves transparency, reduces uncontrolled agent behavior, and provides a foundation for future research in distributed AI agent systems.
 
-> **Compatibility statement:** A2A Nexus intends to interoperate with public A2A Agent Card / JSON-RPC conventions where practical, but it is not affiliated with or endorsed by a2aproject. Production deployment, package publication, external promotion, homepage metadata changes, and visibility-related actions remain separately operator-gated.
+**Keywords:** Multi-Agent System, Agent-to-Agent Communication, Task Orchestration, Worker Broker, Evidence-Based Validation, AI Software Engineering, Distributed Agent Workflow.
 
-For external readers, start here first:
+---
 
-1. [Five-minute local quickstart](docs/quickstart.md) — disposable loopback broker plus echo worker path.
-2. [Public architecture](docs/architecture.md) — conceptual broker/worker/finalizer/evidence map with no private topology.
-3. [Public contribution entry points](docs/contribution-entry-points.md) — safe first-task candidates for outside contributors.
-4. [Release and package readiness](docs/release-readiness.md) — checklist before any release, tag, npm, Docker, or GHCR decision.
-5. [Public alpha landing draft](docs/public-alpha-landing.md) — content draft only; no homepage metadata or deployment approval.
+## 1. Project Overview
 
-> **Status:** public alpha — the repository is publicly readable, but public visibility is not a production deployment, stable release, tag, package publish, homepage/docs-site launch, broad promotion, or live-action authorization. See [Current public alpha state](#current-public-alpha-state) for the remaining approval-gated actions.
+Modern AI agent systems are increasingly used to automate software-related tasks such as code analysis, debugging, documentation generation, repository inspection, and issue resolution. However, when multiple agents are involved, several challenges appear:
 
-`a2a-nexus` is now the canonical implementation source for the broker, adapter plugin, Docker runner, contracts, docs, examples, and readiness gates. Former split repositories remain active provenance mirrors; package publication, releases, deployment, and visibility-related actions stay separately approval-gated. See the [topology decision record](docs/topology-decision-record.md), [migration index](docs/history/monorepo-migration-index.md), and [history index](docs/history/README.md) for completed migration records.
+* How can tasks be assigned to the correct worker?
+* How can the system determine whether a task is completed successfully?
+* How can agent outputs be verified with concrete evidence?
+* How can execution be isolated to reduce operational risk?
+* How can human operators supervise the final decision?
 
-Additional project docs:
+This project addresses these problems by implementing a structured task orchestration framework. The system is designed around the concept of a **broker**, which acts as the central coordination layer between task requesters and workers.
 
-- [A2A current state](docs/current-state.md) - current source state, ownership boundaries, and checkout hygiene.
-- [A2A operator guide](docs/operators.md) - approval points and finalizer boundaries.
-- [A2A developer guide](docs/developers.md) - package surfaces and local validation for rehearsal work.
-- [Public umbrella quickstart](docs/quickstart/public-umbrella.md) - repository map, issue routing, and local docs path.
-- [A2A Nexus positioning](docs/positioning.md) - landscape comparison, differentiators, and public-safe framing.
-- [External publicization roadmap](docs/publicization-roadmap.md) - gated publicization and release-readiness plan.
+The framework does not only focus on agent communication. It also emphasizes task state management, execution traceability, evidence collection, and final validation. These components are essential for building reliable AI-assisted software engineering systems.
 
-## Current public alpha state
+---
 
-This repository is now public and remains an alpha project:
+## 2. Problem Statement
 
-- Code, docs, issues, and PRs are readable by the public.
-- Feedback and contributions are welcome, but no production readiness, stability guarantees, or security support are implied.
-- Tags, GitHub Releases, npm/Docker publication, production deploys, Gateway/broker/worker restarts, production data mutation, credential movement, provider/Telegram sends, terminal-outbox ACK/replay, and any future visibility transfer remain separate approval-gated actions and are **not** authorized by public repository visibility alone.
+Traditional AI agents often operate in a single-session environment where the output is returned directly to the user. This approach is simple but limited when agents are required to perform complex, long-running, or collaborative tasks.
 
-## What to try first
+In a multi-agent environment, the absence of a coordination layer can lead to several issues:
 
-If you are evaluating A2A Nexus from the public repository, stay on the local-only path first:
+1. **Unclear task ownership**
+   Multiple agents may process overlapping tasks without proper assignment.
 
-```bash
-npm ci --ignore-scripts --include=dev
-npm run check
-npm run check:quickstart-conformance
-npm run scan:public-readiness
-npm run scan:external-secrets
-```
+2. **Lack of execution visibility**
+   The system may not know whether a task is queued, running, completed, failed, or blocked.
 
-Then follow the public docs path in this order:
+3. **Weak result verification**
+   Agents may report that a task is completed without providing sufficient evidence.
 
-1. [Public umbrella quickstart](docs/quickstart/public-umbrella.md)
-2. [Five-minute local quickstart](docs/quickstart.md)
-3. [A2A Nexus positioning](docs/positioning.md)
-4. [External publicization roadmap](docs/publicization-roadmap.md)
+4. **Unsafe execution environment**
+   Automated code modification or command execution may affect the host machine if not isolated.
 
-This path uses safe placeholders only. Do not paste real broker URLs, tokens, private node IDs, provider IDs, Telegram IDs, host-local paths, raw session dumps, or production data into public issues, pull requests, docs, or artifacts.
+5. **Limited human control**
+   Without a final review layer, incorrect or unsafe outputs may be accepted automatically.
 
-Historical coordination and completed migration records are summarized in [`docs/history/README.md`](docs/history/README.md), [`docs/public-readiness.md`](docs/public-readiness.md), and [`docs/current-state.md`](docs/current-state.md).
+To solve these issues, this project proposes a broker-based architecture that separates task management, worker execution, evidence reporting, and final validation.
 
+---
 
-## What A2A Nexus does
+## 3. Research Objectives
 
-A2A Nexus lets an operator-facing integration hand a task to a broker, route it to a worker, and collect terminal evidence such as `Done`, `Block`, or a pull request link. The stack is intentionally split so each component has a narrow safety boundary:
+The main objectives of this project are:
 
-- A2A Nexus is the independent broker/worker plane and contract set.
-- OpenClaw is the first/reference integration, not the project name or a required runtime for every future integration.
-- The A2A Nexus broker owns task lifecycle, worker registration, status, and terminal evidence.
-- Workers execute assigned tasks and report evidence back through the broker.
-- The Docker runner provides isolated GitHub patch execution for repository work.
+* To study the design of a broker-worker architecture for multi-agent task management.
+* To implement a task lifecycle model that supports queued, running, completed, failed, and blocked states.
+* To examine how evidence can be collected and used to validate task completion.
+* To explore isolated execution through container-based task runners.
+* To provide a foundation for future research in reliable and auditable AI agent systems.
 
-This repository is the canonical A2A Nexus source and coordination workspace for those components, with the implementation surfaces living in `packages/*`. It is not a production deployment target.
+---
 
-## Repository Map
+## 4. System Architecture
 
-`a2a-nexus` holds the canonical implementation source in `packages/*`. The former split repositories remain active provenance mirrors of their respective surfaces.
-
-| Repository | Public role | Canonical source |
-| --- | --- | --- |
-| [`a2a-nexus`](https://github.com/jinwon-int/a2a-nexus) | Canonical monorepo: broker, adapter plugin, Docker runner, contracts, docs, examples, readiness/release gates | **Canonical** — `packages/broker`, `packages/openclaw-plugin-a2a`, `packages/docker-runner`, project docs, contracts, compatibility/readiness policy, issue routing |
-| [`a2a-broker`](https://github.com/jinwon-int/a2a-broker) | Broker service provenance mirror | Active provenance mirror of `packages/broker` (canonical source is `a2a-nexus`) |
-| [`openclaw-plugin-a2a`](https://github.com/jinwon-int/openclaw-plugin-a2a) | Reference OpenClaw integration provenance mirror | Active provenance mirror of `packages/openclaw-plugin-a2a` (canonical source is `a2a-nexus`) |
-| [`a2a-docker-runner`](https://github.com/jinwon-int/a2a-docker-runner) | Isolated worker provenance mirror | Active provenance mirror of `packages/docker-runner` (canonical source is `a2a-nexus`) |
-
-The mirror repositories are unchanged, not archived, and retain their own closed issue/PR history. See the [topology decision record](docs/topology-decision-record.md) for the historical split-repo topology that preceded the canonical flip, and the [monorepo migration document index](docs/history/monorepo-migration-index.md) for a single navigational entry point across the staged migration records.
-
-## Package Map
+The system follows a modular architecture consisting of four major layers:
 
 ```text
-packages/broker/                 # A2A Nexus broker HTTP/JSON-RPC APIs, worker registry, task lifecycle
-packages/openclaw-plugin-a2a/    # first/reference OpenClaw integration for broker-backed task request/status/cancel
-packages/docker-runner/          # isolated GitHub patch runner for worker tasks
-contracts/a2a/                   # shared A2A Nexus task lifecycle and terminal semantics contracts
-contracts/compatibility/         # compatibility matrix and supported baselines
-examples/                        # public-safe demos and fixtures only
-docs/                            # public-readiness gates, quickstart, release notes, migration notes
-.github/workflows/               # integrated CI gates
+User / Operator
+      |
+      v
+Task Broker
+      |
+      v
+Worker / Agent Layer
+      |
+      v
+Execution Environment
+      |
+      v
+Evidence and Finalization Layer
 ```
 
-## Alpha and safety boundary
+### 4.1 Broker Layer
 
-Treat every example as local-only unless a document says otherwise.
+The broker is responsible for managing the overall task lifecycle. It receives task requests, stores task metadata, assigns work to available workers, tracks worker status, and collects execution evidence.
 
-**NO-GO without explicit operator approval:**
+Main responsibilities include:
 
-- transferring repository ownership/visibility or making another visibility change
-- production deploys or Gateway/broker/worker restarts
-- production database or terminal-outbox mutation
-- live provider, Telegram, or notification sends
-- creating or moving tags, GitHub Releases, npm publishes, Docker/image publication, or package publication
-- secret/credential movement, rotation, disclosure, or raw credential evidence
-- history rewrite or force push
+* Creating and storing task records.
+* Registering workers.
+* Managing task queues.
+* Tracking worker heartbeat.
+* Updating task status.
+* Providing APIs for task inspection.
+* Supporting final review and reconciliation.
 
-Use redacted evidence in issues, pull requests, logs, and artifacts.
+### 4.2 Worker Layer
 
-## Issue Routing
+Workers are independent execution units that receive tasks from the broker. A worker may represent an AI agent, automation script, analysis tool, or code execution component.
 
-Open issues in `a2a-nexus`, the canonical source repository. Use the `source:*` labels (see [`docs/issue-routing.md`](docs/issue-routing.md)) to record which surface an issue belongs to:
+Main responsibilities include:
 
-- Broker API, worker registry, task state, evidence storage, Agent Card/profile, and broker CI map to `packages/broker` (`source:a2a-broker`).
-- OpenClaw adapter configuration, diagnostics, Gateway plugin behavior, and request/status/cancel mapping map to `packages/openclaw-plugin-a2a` (`source:openclaw-plugin-a2a`).
-- Container worker execution, repository patch workflow, artifact capture, and PR/Done/Block worker evidence map to `packages/docker-runner` (`source:a2a-docker-runner`).
-- Cross-repo compatibility, public docs, release/provenance gates, security/readiness policy, and topology decisions are project-level (`source:a2a-plane`).
+* Polling or receiving tasks from the broker.
+* Executing assigned work.
+* Reporting progress.
+* Submitting completion evidence.
+* Returning blocked or failed status when necessary.
 
-Historical completed trackers are consolidated in [`docs/history/README.md`](docs/history/README.md) and related migration records.
+### 4.3 Execution Layer
 
-## Five-minute local quickstart
+The execution layer is used to run task-specific operations in a controlled environment. For software engineering tasks, this may include repository cloning, command execution, code modification, testing, and report generation.
 
-Start with the local-only quickstart:
+Container-based execution can be used to improve isolation and reduce risk to the host environment.
 
-- [`docs/quickstart/public-umbrella.md`](docs/quickstart/public-umbrella.md)
-- [`docs/quickstart.md`](docs/quickstart.md)
+### 4.4 Evidence and Finalization Layer
 
-The quickstart is designed as the external-reader path for a disposable local A2A Nexus broker and dummy/echo worker. If your checkout does not yet include the runnable broker or worker scripts described there, treat that as a documented blocker rather than substituting production services.
+The evidence layer stores the output generated by workers. Instead of accepting a simple message such as “task completed,” the system requires evidence such as:
 
-## Promotion and release prep
+* Execution logs.
+* Test results.
+* Generated reports.
+* Code changes.
+* Pull request references.
+* Error descriptions.
+* Blocked-task explanations.
 
-Draft A2A Nexus announcement text and repository metadata recommendations live in [`docs/promotion-announcement.md`](docs/promotion-announcement.md). Keep that copy alpha/feedback-welcome and do not post it until public-readiness gates are closed and an operator explicitly approves promotion/announcement; any future ownership or visibility transfer remains separately approval-gated.
+The finalization layer then determines whether the task can be accepted, rejected, or returned for further work.
 
-Release decision prep:
+---
 
-- [`docs/release-checklist.md`](docs/release-checklist.md)
-- [`docs/promotion-validation.md`](docs/promotion-validation.md)
-- [`CHANGELOG.md`](CHANGELOG.md)
+## 5. Task Lifecycle
 
-## Reference OpenClaw integration example
+A task in this system may pass through several states:
 
-Use safe placeholders only. Do not paste real broker URLs, tokens, node IDs, Telegram/provider IDs, or host paths into public docs or issue evidence.
-
-```json
-{
-  "plugins": {
-    "entries": {
-      "a2a-broker-adapter": {
-        "enabled": true,
-        "config": {
-          "baseUrl": "http://127.0.0.1:8787",
-          "edgeSecret": "${A2A_EDGE_SECRET}",
-          "requester": {
-            "id": "local-openclaw-node",
-            "kind": "node",
-            "role": "operator"
-          },
-          "operatorEvents": {
-            "enabled": false,
-            "notification": {
-              "enabled": false
-            }
-          },
-          "wakeOnTask": {
-            "enabled": false
-          }
-        }
-      }
-    }
-  }
-}
+```text
+Created
+   ↓
+Queued
+   ↓
+Claimed
+   ↓
+Running
+   ↓
+Completed / Failed / Blocked
+   ↓
+Reviewed
+   ↓
+Closed
 ```
 
-Keep production connection details in private operator configuration, not in repository examples.
+### State Descriptions
 
-## Import policy
+| State     | Description                                                     |
+| --------- | --------------------------------------------------------------- |
+| Created   | A task request has been submitted to the system.                |
+| Queued    | The task is waiting for an available worker.                    |
+| Claimed   | A worker has accepted the task.                                 |
+| Running   | The worker is currently processing the task.                    |
+| Completed | The worker has finished the task and submitted evidence.        |
+| Failed    | The task could not be completed due to an error.                |
+| Blocked   | The task requires additional information or human intervention. |
+| Reviewed  | The submitted result has been evaluated.                        |
+| Closed    | The task lifecycle has ended.                                   |
 
-Default import mode is **sanitized/squash import**, not full private history preservation.
+This lifecycle improves visibility and allows operators to monitor task progress in a structured manner.
 
-Canonical source now lives in this repository's `packages/*`. The former split implementation repositories remain active provenance mirrors (unchanged, not archived), not canonical sources:
+---
 
-- `jinwon-int/a2a-broker` → mirror of `packages/broker`
-- `jinwon-int/openclaw-plugin-a2a` → mirror of `packages/openclaw-plugin-a2a`
-- `jinwon-int/a2a-docker-runner` → mirror of `packages/docker-runner`
+## 6. Main Features
 
-## Verification
+### 6.1 Task Management
 
-Local validation requires an external secret/history scanner on `PATH`; install either
-`gitleaks` or `trufflehog` before running the release gate. CI bootstraps
-`gitleaks` with Go before invoking the same scan.
+The system supports structured task creation, retrieval, status update, and completion reporting. This allows the broker to maintain a clear record of all assigned work.
 
-For local validation, use:
+### 6.2 Worker Registration
+
+Workers can register with the broker and declare their availability. This allows the system to manage distributed execution units.
+
+### 6.3 Heartbeat Monitoring
+
+Worker heartbeat mechanisms help determine whether a worker is still active. This is important for detecting stale or inactive workers.
+
+### 6.4 Evidence-Based Completion
+
+Each completed task is expected to include evidence. This improves reliability and reduces the risk of accepting unsupported agent responses.
+
+### 6.5 Containerized Execution
+
+The project supports the concept of isolated execution through containers. This is useful when tasks involve code modification, repository cloning, or command-line execution.
+
+### 6.6 Human-Gated Finalization
+
+The system is designed to support human review before final task closure. This helps maintain safety and accountability in agent-assisted workflows.
+
+---
+
+## 7. Project Structure
+
+```text
+a2a-nexus-study/
+│
+├── packages/
+│   ├── broker/
+│   │   └── Core task broker and orchestration service
+│   │
+│   ├── docker-runner/
+│   │   └── Isolated execution layer for task processing
+│   │
+│   └── openclaw-plugin-a2a/
+│       └── Integration boundary for agent communication
+│
+├── docs/
+│   └── Architecture notes, quickstart instructions, and technical documents
+│
+├── examples/
+│   └── Example workflows and local demonstrations
+│
+├── contracts/
+│   └── Interface and protocol-related definitions
+│
+├── package.json
+│   └── Root workspace configuration
+│
+└── README.md
+    └── Project documentation
+```
+
+---
+
+## 8. Technology Stack
+
+| Component               | Technology                                       |
+| ----------------------- | ------------------------------------------------ |
+| Programming Language    | TypeScript                                       |
+| Runtime Environment     | Node.js                                          |
+| Package Management      | npm workspaces                                   |
+| API Style               | HTTP / JSON-RPC style interfaces                 |
+| Validation              | Schema-based validation                          |
+| Execution Isolation     | Docker / Podman concept                          |
+| Development Environment | Local machine or container-supported environment |
+
+---
+
+## 9. Installation and Local Setup
+
+### 9.1 Prerequisites
+
+Before running the project, make sure the following tools are installed:
+
+* Node.js 22 or later.
+* npm.
+* Git.
+* Docker or Podman, if container execution is required.
+
+### 9.2 Clone the Repository
+
+```bash
+git clone https://github.com/luumykhanh205/a2a-nexus-study.git
+cd a2a-nexus-study
+```
+
+### 9.3 Install Dependencies
 
 ```bash
 npm ci --ignore-scripts --include=dev
-# install or otherwise provide gitleaks/trufflehog on PATH first
-npm run check
 ```
 
-The check script validates layout, package metadata, public-readiness scan rules,
-and fails closed when the external scanner prerequisite is missing.
+### 9.4 Run Quickstart Check
 
+```bash
+npm run smoke:quickstart
+```
 
-## Spec-first A2A changes
+---
 
-A2A Nexus uses a lightweight spec-first protocol for medium and large development/operations changes. Start with `docs/a2a-constitution.md`, then use the templates in `docs/spec-templates/` for feature specs, implementation plans, and task/evidence checklists.
+## 10. Running the Broker Locally
 
-This process is documentation-only in its initial adoption phase and does not change runtime behavior or authorize deploy/restart/canary/DB/replay/release actions.
+Move into the broker package:
+
+```bash
+cd packages/broker
+```
+
+Build the broker:
+
+```bash
+npm run build
+```
+
+Start the local broker:
+
+```bash
+npm run start:local
+```
+
+After the broker starts, it should be available on the local machine.
+
+---
+
+## 11. Running a Local Worker
+
+In a new terminal, run a local worker:
+
+```bash
+cd packages/broker
+```
+
+For Windows PowerShell:
+
+```powershell
+$env:LOCAL_A2A_BROKER_URL="http://127.0.0.1:8787"
+$env:LOCAL_A2A_WORKER_ID="local-echo-worker"
+npm run worker:echo
+```
+
+For Linux or macOS:
+
+```bash
+LOCAL_A2A_BROKER_URL=http://127.0.0.1:8787 \
+LOCAL_A2A_WORKER_ID=local-echo-worker \
+npm run worker:echo
+```
+
+---
+
+## 12. System Workflow Example
+
+A simplified workflow can be described as follows:
+
+1. A user or operator submits a task.
+2. The broker stores the task and places it into a queue.
+3. An available worker claims the task.
+4. The worker executes the assigned task.
+5. The worker submits status updates and evidence.
+6. The broker stores the result.
+7. A finalizer or human reviewer evaluates the evidence.
+8. The task is closed or returned for further action.
+
+This workflow allows the system to maintain a clear connection between task requests, worker actions, and final results.
+
+---
+
+## 13. Academic Significance
+
+This project is academically significant because it demonstrates how multi-agent systems can be structured beyond simple prompt-response interaction. It introduces several important research concepts:
+
+* Distributed agent coordination.
+* Task lifecycle modeling.
+* Evidence-based output validation.
+* Human-in-the-loop supervision.
+* Safe execution boundary design.
+* Auditable AI-assisted software engineering.
+
+These concepts are highly relevant to current research in autonomous agents, AI workflow automation, and reliable human-AI collaboration.
+
+---
+
+## 14. Limitations
+
+Although the project provides a useful foundation for multi-agent orchestration, several limitations remain:
+
+* The system is mainly designed for experimental and research-oriented use.
+* Full production deployment requires stronger security controls.
+* Worker behavior still depends on the quality of task design and execution logic.
+* Container isolation reduces risk but does not eliminate all security concerns.
+* Advanced scheduling, load balancing, and authentication can be improved in future versions.
+
+---
+
+## 15. Future Development
+
+Future improvements may include:
+
+* A web-based dashboard for monitoring tasks and workers.
+* More advanced task scheduling strategies.
+* Stronger authentication and authorization mechanisms.
+* Persistent database integration.
+* Better support for long-running agent workflows.
+* Automatic report generation after task completion.
+* Integration with GitHub Issues and Pull Requests.
+* Improved support for evaluation metrics and execution logs.
+
+---
+
+## 16. Conclusion
+
+This repository provides a structured study of multi-agent task orchestration using a broker-worker architecture. The system focuses on reliability, visibility, and evidence-based validation, which are essential for building practical AI agent systems.
+
+By separating task management, worker execution, evidence collection, and final review, the framework offers a clear foundation for future research and development in distributed AI agent workflows.
+
+---
+
+## License
+
+This project is provided for academic and research purposes. Please refer to the license file included in the repository for usage conditions.

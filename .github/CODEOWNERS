@@ -1,0 +1,25 @@
+# A2A Nexus CODEOWNERS
+#
+# Review-routing for the public-readiness alpha repository. This does not move finalizer
+# authority to workers, is not a stable public maintainer roster, and does not
+# authorize releases, package publication, production deploys, repository
+# visibility changes, secret movement, history rewrites, or force pushes.
+
+* @jinon86
+
+# Public umbrella, contracts, fixtures, readiness gates, and coordination docs.
+/README.md @jinon86
+/docs/ @jinon86
+/contracts/ @jinon86
+/fixtures/ @jinon86
+/scanner/ @jinon86
+/.github/ @jinon86
+
+# A2A broker surface: task lifecycle, worker registry, evidence, broker API.
+/packages/broker/ @jinon86
+
+# Docker runner surface: isolated execution, checkout hygiene, PR/Done/Block evidence.
+/packages/docker-runner/ @jinon86
+
+# OpenClaw plugin surface: Gateway adapter, request/status/cancel mapping, diagnostics.
+/packages/openclaw-plugin-a2a/ @jinon86

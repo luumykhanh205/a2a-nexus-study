@@ -1,0 +1,40 @@
+{
+  "exampleId": "a2a-nexus.compatibility.cross-team-conformance.v1",
+  "description": "Compatibility example binding Team2/broker-beta second-worker handoff fixtures to public-safe contract checks.",
+  "parentIssue": "a2a-plane#146 (internal tracker, private)",
+  "childIssue": "a2a-plane#152 (internal tracker, private)",
+  "publicFollowupIssue": "a2a-plane#94 (internal tracker, private)",
+  "independentReviewIssue": "a2a-plane#166 (internal tracker, private)",
+  "runId": "a2a-vnext-contract-smoke-crossbroker-20260510",
+  "brokerOfRecord": "broker-beta",
+  "team": "team2-broker-beta",
+  "worker": "worker-worker-zeta-second-worker",
+  "fixtures": [
+    "fixtures/contract/task-lifecycle.json",
+    "fixtures/contract/worker-registration-capabilities.json",
+    "fixtures/contract/cancellation-idempotency.json",
+    "fixtures/contract/terminal-evidence.json",
+    "fixtures/contract/github-evidence-projection.json",
+    "fixtures/contract/broker-beta-cross-broker-handoff.json",
+    "fixtures/contract/parent-terminal-brief-aggregation.json",
+    "fixtures/contract/terminal-brief-parent-origin-routing.json",
+    "fixtures/contract/checkpoint-interrupt.json",
+    "fixtures/contract/public-compatibility-policy.json",
+    "fixtures/contract/second-worker-replay-trace.json",
+    "fixtures/contract/live-canary-replay-approval-boundary.json",
+    "fixtures/contract/r20-stability-gate.json",
+    "fixtures/contract/worker-capability-profile.json",
+    "fixtures/contract/embedded-execution-stability-policy.json",
+    "fixtures/contract/adapter-receipt-capability.json",
+    "fixtures/contract/harness-neutral-analysis-adapter.json",
+    "fixtures/contract/terminal-evidence-state-machine.json"
+  ],
+  "validationCommand": "node test/conformance/check-contract-fixtures.mjs",
+  "intentionallyExcluded": [
+    "examples/local/**",
+    "live provider sends",
+    "terminal ACK mutation",
+    "raw session dumps",
+    "OpenClaw runtime/bootstrap files"
+  ]
+}

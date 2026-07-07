@@ -1,0 +1,41 @@
+name: Public-readiness task
+description: Track work toward safe public-readiness and promotion-readiness gates
+title: "[Readiness]: "
+labels: [a2a-public, promotion-readiness]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template for public-readiness or promotion-readiness work. Broader promotion, stable release, package publication, production use, and any future visibility transfer/change remain blocked until every gate is complete and explicitly approved.
+  - type: input
+    id: gate
+    attributes:
+      label: Readiness gate
+      placeholder: Secret/history scan disposition
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: Describe the focused safe change.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Expected verification
+      placeholder: npm ci --ignore-scripts --include=dev; npm run check
+    validations:
+      required: true
+  - type: checkboxes
+    id: no-go
+    attributes:
+      label: NO-GO boundary
+      options:
+        - label: This task does not require changing/transferring repository visibility, creating/moving tags, publishing a release/package/image, or promoting the project as stable.
+          required: true
+        - label: This task does not require production deploys, service restarts, production DB/outbox mutation, live provider/Telegram/notification sends, secret/credential movement, rotation/disclosure, history rewrite, or force push.
+          required: true
+        - label: Evidence will be redacted and will not include OpenClaw runtime/bootstrap files.
+          required: true

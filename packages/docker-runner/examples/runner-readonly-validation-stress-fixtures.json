@@ -1,0 +1,141 @@
+{
+  "schemaVersion": "a2a.runner.readonly-validation-stress-fixtures.v1",
+  "run": "a2a-stability-r7-20260513T101831Z",
+  "issueUrl": "https://github.com/jinwon-int/a2a-docker-runner/issues/238",
+  "parentUrl": "https://github.com/jinwon-int/a2a-broker/issues/548",
+  "purpose": "Parity/stress coverage for read-only/libero validation lanes without production activation.",
+  "safetyState": {
+    "noProductionDeployOrRestart": true,
+    "noGatewayBrokerWorkerRestart": true,
+    "noLiveProviderSend": true,
+    "noTerminalAckReplay": true,
+    "noProductionDbMutation": true,
+    "terminalAck": "requires_operator_receipt",
+    "providerSendIsReceiptEvidence": false
+  },
+  "expectedGuards": {
+    "readOnlyBlockMarker": "error=read_only_validation_patch_mode_preflight_blocked",
+    "readOnlyPassMarker": "read_only_validation=passed",
+    "noChangeDoneMarker": "status=no_changes_allowed",
+    "forbiddenPrMarker": "new_pr_allowed=0",
+    "bootstrapBlockMarker": "patch_mode=read_only_validation"
+  },
+  "cases": [
+    {
+      "name": "explicit readOnlyValidation patch lane preflight-blocks before model execution",
+      "task": {
+        "id": "readonly-explicit-238",
+        "intent": "propose_patch",
+        "message": "Run read-only validation and report evidence only.",
+        "payload": {
+          "mode": "github-propose-patch",
+          "repo": "jinwon-int/a2a-docker-runner",
+          "issueUrl": "https://github.com/jinwon-int/a2a-docker-runner/issues/238",
+          "title": "Team2 runner parity/stress fixtures for validation lanes",
+          "focus": "read-only validation",
+          "readOnlyValidation": true,
+          "requestedBy": "workerZeta",
+          "runId": "a2a-stability-r7-20260513T101831Z"
+        }
+      },
+      "expected": {
+        "mode": "github-propose-patch",
+        "readOnlyValidation": true,
+        "allowNoChanges": true,
+        "forbidNewPr": false,
+        "commentOnly": false,
+        "mustContain": [
+          "error=read_only_validation_patch_mode_preflight_blocked",
+          "read_only_validation=blocked",
+          "model_execution=skipped_preflight",
+          "evidence_contract=blocked_patch_proposal_mode",
+          "patch_mode=read_only_validation",
+          "new_pr_allowed=0"
+        ],
+        "mustNotContain": [
+          "git checkout -b",
+          "git push origin",
+          "gh pr create",
+          "git commit -m",
+          "/work/patch-command.sh",
+          "A2A_PATCH_COMMAND"
+        ],
+        "mustOrderBefore": []
+      }
+    },
+    {
+      "name": "validationOnly broker alias preflight-blocks patch/proposal mode before model execution",
+      "task": {
+        "id": "readonly-alias-238",
+        "intent": "propose_patch",
+        "payload": {
+          "mode": "github-propose-patch",
+          "repo": "jinwon-int/a2a-docker-runner",
+          "issueUrl": "https://github.com/jinwon-int/a2a-docker-runner/issues/238",
+          "validationOnly": true,
+          "requestedBy": "workerZeta",
+          "runId": "a2a-stability-r7-20260513T101831Z"
+        }
+      },
+      "expected": {
+        "mode": "github-propose-patch",
+        "readOnlyValidation": true,
+        "allowNoChanges": true,
+        "forbidNewPr": false,
+        "commentOnly": false,
+        "mustContain": [
+          "error=read_only_validation_patch_mode_preflight_blocked",
+          "read_only_validation=blocked",
+          "model_execution=skipped_preflight",
+          "evidence_contract=blocked_patch_proposal_mode",
+          "patch_mode=read_only_validation",
+          "new_pr_allowed=0"
+        ],
+        "mustNotContain": [
+          "git checkout -b",
+          "git push origin",
+          "gh pr create",
+          "git commit -m",
+          "/work/patch-command.sh",
+          "A2A_PATCH_COMMAND"
+        ],
+        "mustOrderBefore": []
+      }
+    },
+    {
+      "name": "github-verify is a PR-less libero validation lane",
+      "task": {
+        "id": "readonly-verify-238",
+        "intent": "verify",
+        "payload": {
+          "mode": "github-verify",
+          "repo": "jinwon-int/a2a-docker-runner",
+          "issueUrl": "https://github.com/jinwon-int/a2a-docker-runner/issues/238",
+          "focus": "libero validation",
+          "requestedBy": "workerZeta",
+          "runId": "a2a-stability-r7-20260513T101831Z"
+        }
+      },
+      "expected": {
+        "mode": "github-verify",
+        "readOnlyValidation": true,
+        "allowNoChanges": true,
+        "forbidNewPr": true,
+        "commentOnly": false,
+        "mustContain": [
+          "error=read_only_validation_changed_repo",
+          "patch_mode=read_only_validation",
+          "new_pr_allowed=0",
+          "status=no_changes_allowed"
+        ],
+        "mustNotContain": [
+          "git checkout -b",
+          "git push origin",
+          "gh pr create",
+          "git commit -m"
+        ],
+        "mustOrderBefore": []
+      }
+    }
+  ]
+}

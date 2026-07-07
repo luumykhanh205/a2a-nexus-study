@@ -1,0 +1,127 @@
+{
+  "kind": "a2a-broker.terminal-brief-finalizer-workflow.fixture",
+  "version": 1,
+  "mode": "read-only/no-live",
+  "issueUrl": "https://github.com/jinwon-int/a2a-broker/issues/698",
+  "handoff": {
+    "kind": "a2a-broker.terminal-brief-finalizer-handoff.packet",
+    "version": 1,
+    "generatedAt": "2026-05-18T12:00:00.000Z",
+    "mode": "read-only/no-live",
+    "parentRoundId": "round-698-no-live",
+    "decision": "ready",
+    "idempotencyKey": "tb-finalizer-handoff:fixture",
+    "finalizer": {
+      "brokerOfRecordId": "brokeralpha",
+      "owner": "brokeralpha",
+      "required": true,
+      "singleFinalizerRequired": true
+    },
+    "source": {
+      "integrationDecision": "candidate",
+      "finalCountDecision": "candidate",
+      "completionDecision": "ready_for_finalizer",
+      "finalCount": {
+        "progress": 3,
+        "total": 3,
+        "source": "envelope"
+      },
+      "sidecarDryRunOnly": true,
+      "sidecarProviderSendAttempted": false,
+      "sidecarTerminalAckAttempted": false
+    },
+    "summary": {
+      "expectedWorkers": 3,
+      "readyWorkers": 3,
+      "evidenceUrls": 3,
+      "receiptGaps": 3,
+      "blockers": 0,
+      "missingWorkers": 0
+    },
+    "lanes": [
+      {
+        "worker": "workergamma",
+        "taskId": "task-workergamma",
+        "status": "succeeded",
+        "state": "ready",
+        "evidenceUrl": "https://github.com/jinwon-int/a2a-broker/pull/701",
+        "receiptStatus": "produced",
+        "receiptProof": "provider_only_not_ack",
+        "nextAction": "include lane in broker finalizer closeout candidate"
+      },
+      {
+        "worker": "workerbeta",
+        "taskId": "task-workerbeta",
+        "status": "succeeded",
+        "state": "ready",
+        "evidenceUrl": "https://github.com/jinwon-int/a2a-broker/issues/698#issuecomment-workerbeta-done",
+        "receiptStatus": "produced",
+        "receiptProof": "provider_only_not_ack",
+        "nextAction": "include lane in broker finalizer closeout candidate"
+      },
+      {
+        "worker": "workeralpha",
+        "taskId": "task-workeralpha",
+        "status": "succeeded",
+        "state": "ready",
+        "evidenceUrl": "https://github.com/jinwon-int/a2a-broker/pull/702",
+        "receiptStatus": "produced",
+        "receiptProof": "provider_only_not_ack",
+        "nextAction": "include lane in broker finalizer closeout candidate"
+      }
+    ],
+    "evidenceUrls": [
+      "https://github.com/jinwon-int/a2a-broker/pull/701",
+      "https://github.com/jinwon-int/a2a-broker/issues/698#issuecomment-workerbeta-done",
+      "https://github.com/jinwon-int/a2a-broker/pull/702"
+    ],
+    "receiptGaps": [
+      "workergamma: receipt=produced is not terminal ACK/read/visibility proof",
+      "workerbeta: receipt=produced is not terminal ACK/read/visibility proof",
+      "workeralpha: receipt=produced is not terminal ACK/read/visibility proof"
+    ],
+    "blockers": [],
+    "checklist": [
+      {
+        "check": "final-count reached",
+        "status": "pass",
+        "detail": "3/3 from envelope"
+      },
+      {
+        "check": "receipt gaps acknowledged",
+        "status": "review",
+        "detail": "3 provider-only/missing receipt gap(s)"
+      },
+      {
+        "check": "broker finalizer required",
+        "status": "review",
+        "detail": "single broker finalizer must decide separately"
+      }
+    ],
+    "closeoutDraft": {
+      "title": "Terminal Brief closeout ready for broker finalizer: round-698-no-live",
+      "body": "Broker finalizer handoff is ready.\n\nSafety: this draft is not a merge/close/comment instruction."
+    },
+    "nextActions": [
+      "broker finalizer reviews the handoff packet and evidence URLs"
+    ],
+    "approvalSensitiveActionsExcluded": [
+      "GitHub PR merge, issue close, or comment post",
+      "live provider/Hermes/Telegram/OpenClaw send",
+      "terminal ACK/replay"
+    ],
+    "semantics": {
+      "handoffPacketIsNotFinalAction": true,
+      "brokerFinalizerRequired": true,
+      "singleFinalizerRequired": true,
+      "finalCountIsCloseoutTriggerOnly": true,
+      "sidecarSpoolIsReceiptProof": false,
+      "sidecarProducedReceiptIsTerminalAck": false,
+      "performsGitHubMutation": false,
+      "performsProviderSend": false,
+      "performsTerminalAck": false,
+      "performsRuntimeRestartOrDeploy": false,
+      "performsDbMutation": false
+    }
+  }
+}

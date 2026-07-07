@@ -1,0 +1,78 @@
+{
+  "description": "All lanes completed successfully with evidence (PR, Done, Block). Simulates a fully-complete round ready for finalizer review.",
+  "manifest": {
+    "roundLabel": "a2a-team1-round-coordinator-20260526T201140KST",
+    "parentIssueUrl": "https://github.com/jinwon-int/a2a-broker/issues/934",
+    "lanes": [
+      { "workerId": "workerbeta", "description": "Wiring lane 2/4 — dry-run closeout CLI" },
+      { "workerId": "workergamma", "description": "Round manifest foundation" },
+      { "workerId": "workeralpha", "description": "A2A definitions and types" }
+    ],
+    "excludedWorkerIds": ["mobilebeta"],
+    "staleAfterMs": 1800000,
+    "timeoutAt": "2026-05-27T06:00:00.000Z"
+  },
+  "tasks": [
+    {
+      "id": "task-workerbeta-936",
+      "intent": "propose_patch",
+      "status": "succeeded",
+      "targetNodeId": "default",
+      "assignedWorkerId": "workerbeta",
+      "requester": { "id": "broker", "kind": "service" },
+      "target": { "id": "default", "kind": "node" },
+      "payload": {},
+      "createdAt": "2026-05-26T10:00:00.000Z",
+      "updatedAt": "2026-05-26T14:30:00.000Z",
+      "completedAt": "2026-05-26T14:30:00.000Z",
+      "result": {
+        "summary": "Created round-coordinator-closeout-dry-run CLI with fixture loading, result collector wire-up, and finalizer-review bundle emission.",
+        "output": {
+          "prUrl": "https://github.com/jinwon-int/a2a-broker/pull/937",
+          "testSummary": "All 8 tests passed. Dry-run verified against all-complete, mixed-states, and empty-no-tasks fixtures.",
+          "summary": "PR #937: Add round-coordinator-closeout-dry-run CLI"
+        }
+      }
+    },
+    {
+      "id": "task-workergamma-928",
+      "intent": "propose_patch",
+      "status": "succeeded",
+      "targetNodeId": "default",
+      "assignedWorkerId": "workergamma",
+      "requester": { "id": "broker", "kind": "service" },
+      "target": { "id": "default", "kind": "node" },
+      "payload": {},
+      "createdAt": "2026-05-26T09:00:00.000Z",
+      "updatedAt": "2026-05-26T13:00:00.000Z",
+      "completedAt": "2026-05-26T13:00:00.000Z",
+      "result": {
+        "summary": "Created broker-side round manifest schema with deterministic id/checksum",
+        "output": {
+          "prUrl": "https://github.com/jinwon-int/a2a-broker/pull/931",
+          "summary": "PR #931: Add broker-side round manifest schema"
+        }
+      }
+    },
+    {
+      "id": "task-workeralpha-929",
+      "intent": "propose_patch",
+      "status": "succeeded",
+      "targetNodeId": "default",
+      "assignedWorkerId": "workeralpha",
+      "requester": { "id": "broker", "kind": "service" },
+      "target": { "id": "default", "kind": "node" },
+      "payload": {},
+      "createdAt": "2026-05-26T09:30:00.000Z",
+      "updatedAt": "2026-05-26T14:00:00.000Z",
+      "completedAt": "2026-05-26T14:00:00.000Z",
+      "result": {
+        "summary": "Added A2A protocol types and broker exit condition classifications",
+        "output": {
+          "doneCommentUrl": "https://github.com/jinwon-int/a2a-broker/issues/929#issuecomment-12345",
+          "summary": "Done comment posted for evidence-only changes"
+        }
+      }
+    }
+  ]
+}

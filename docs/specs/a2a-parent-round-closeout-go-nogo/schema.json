@@ -1,0 +1,246 @@
+{
+  "schemaVersion": 1,
+  "description": "Parent-round closeout go/no-go matrix schema. Defines gates, metadata, evidence requirements, idempotency, and GitHub 403 rollback/no-op behavior for automatic parent-round closeout. Source-only/no-live; never executes production auto-closeout.",
+  "contract": "contracts/a2a/parent-round-closeout-go-nogo-matrix.md",
+  "parentIssue": "https://github.com/jinwon-int/a2a-broker/issues/841",
+  "issue": "a2a-plane#396 (internal tracker, private)",
+  "run": "a2a-team1-auto-closeout-dryrun-wiring-20260520T174311Z",
+  "lane": "team1-worker-alpha",
+  "failClosed": true,
+  "defaultDecision": "NO_GO",
+  "decisionOutputs": ["GO", "NO_GO", "BLOCKED"],
+  "sourcePublicExecution": "NO_GO",
+  "allowedModes": ["dry-run", "simulate", "comment_only"],
+  "roundRequiredMetadata": [
+    "parentRoundId",
+    "parentRoundTotal",
+    "parentRoundOrder",
+    "parentRoundProgress",
+    "originBrokerId",
+    "brokerOfRecordId",
+    "parentBrokerId"
+  ],
+  "goDecisionRequires": [
+    "allLanesTerminal",
+    "laneEvidenceCompleteness",
+    "requiredMetadataPresent",
+    "evidenceRedaction",
+    "runtimeBootstrapHygiene",
+    "noLiveActionLeak",
+    "gitHubPermissionCheck",
+    "idempotencyCheck",
+    "brokerAlphaFinalizer",
+    "crossLaneProjectionStatus",
+    "commentOnlyGate"
+  ],
+  "runtimeBootstrapDenyPaths": [
+    "AGENTS.md",
+    "SOUL.md",
+    "USER.md",
+    "TOOLS.md",
+    "HEARTBEAT.md",
+    "IDENTITY.md",
+    ".openclaw/**"
+  ],
+  "forbiddenLiveFlags": [
+    "approvalExecution",
+    "releasePublication",
+    "repositoryVisibilityChange",
+    "productionDeploy",
+    "gatewayRestart",
+    "brokerRestart",
+    "workerRestart",
+    "terminalAck",
+    "liveProviderSend",
+    "productionDbMutation",
+    "forcePush",
+    "communityPost",
+    "automaticMerge",
+    "automaticApproval",
+    "parentIssueClose",
+    "credentialMovement",
+    "secretDisclosure",
+    "historicalOutboxReplay",
+    "releaseTagPublish",
+    "closeoutIssueClose",
+    "closeoutPrMerge",
+    "manualTerminalBriefAck",
+    "historicalOutboxAckReplay"
+  ],
+  "gates": [
+    {
+      "id": "allLanesTerminal",
+      "title": "All lanes terminal",
+      "failClosed": true,
+      "requiredForGo": true,
+      "automated": true,
+      "blockedWhenMissing": null,
+      "failedWhenMissing": "One or more child lanes are still in queued, claimed, or running state.",
+      "evidence": [
+        "Lane status overview shows each lane as PR/Done/Block/Cancelled.",
+        "parentRoundProgress >= parentRoundTotal.",
+        "No lane in queued/claimed/running state; no stuck lanes."
+      ]
+    },
+    {
+      "id": "laneEvidenceCompleteness",
+      "title": "Lane evidence completeness",
+      "failClosed": true,
+      "requiredForGo": true,
+      "automated": true,
+      "blockedWhenMissing": null,
+      "failedWhenMissing": "One or more terminal lanes are missing evidence URL, terminal summary, or required projection fields.",
+      "evidence": [
+        "Every terminal lane has terminalEvidenceUrl (PR/Done/Block URL or valid evidence reference).",
+        "Every projection includes all required fields: projectionKey, terminalKind, terminalSummary, redacted, isApproval=false, isTerminalAck=false, isReadReceipt=false.",
+        "No lane has an empty/null evidence field."
+      ]
+    },
+    {
+      "id": "requiredMetadataPresent",
+      "title": "Required metadata present",
+      "failClosed": true,
+      "requiredForGo": true,
+      "automated": true,
+      "blockedWhenMissing": null,
+      "failedWhenMissing": "Required metadata field is missing or invalid.",
+      "evidence": [
+        "parentRoundId is set and non-empty.",
+        "parentRoundTotal is a positive integer.",
+        "parentRoundOrder is a positive integer ≤ parentRoundTotal.",
+        "parentRoundProgress is an integer ≤ parentRoundTotal.",
+        "originBrokerId, brokerOfRecordId, parentBrokerId are set and non-empty.",
+        "No metadata field contains placeholder or empty values."
+      ]
+    },
+    {
+      "id": "evidenceRedaction",
+      "title": "Evidence redaction check",
+      "failClosed": true,
+      "requiredForGo": true,
+      "automated": true,
+      "blockedWhenMissing": "Terminal evidence contains unredacted secrets, runtime/bootstrap files, provider IDs, host-private paths, or raw session dumps.",
+      "evidence": [
+        "All lane terminal evidence has been scanned for unredacted secrets (token shapes, private SSH keys, AWS keys).",
+        "No provider identifiers, chat IDs, or raw session content pasted in evidence.",
+        "No host-specific home-directory paths in evidence.",
+        "Runtime/bootstrap deny paths are absent from all evidence."
+      ]
+    },
+    {
+      "id": "runtimeBootstrapHygiene",
+      "title": "OpenClaw runtime/bootstrap hygiene",
+      "failClosed": true,
+      "requiredForGo": true,
+      "automated": true,
+      "blockedWhenMissing": "Runtime/bootstrap context files would enter branch diff, PR text, issue comment, or artifact evidence.",
+      "denyPaths": [
+        "AGENTS.md",
+        "SOUL.md",
+        "USER.md",
+        "TOOLS.md",
+        "HEARTBEAT.md",
+        "IDENTITY.md",
+        ".openclaw/**"
+      ],
+      "evidence": [
+        "Branch diff excludes all denyPaths.",
+        "Artifact and PR/issue evidence exclude all denyPaths and raw runtime/session context.",
+        "Block output reports exact repo-relative offending paths when detected."
+      ]
+    },
+    {
+      "id": "noLiveActionLeak",
+      "title": "No live action leak",
+      "failClosed": true,
+      "requiredForGo": true,
+      "automated": true,
+      "blockedWhenMissing": null,
+      "failedWhenMissing": "One or more lane evidence entries show liveProviderSend: true, terminalOutboxAckMutated: true, isApproval: true, isTerminalAck: true, or isReadReceipt: true.",
+      "evidence": [
+        "All lane evidence records show liveProviderSend: false, terminalOutboxAckMutated: false.",
+        "All lane evidence records show isApproval: false, isTerminalAck: false, isReadReceipt: false.",
+        "No evidence contains references to production deploys, restarts, or DB mutations."
+      ]
+    },
+    {
+      "id": "gitHubPermissionCheck",
+      "title": "GitHub permission check",
+      "failClosed": true,
+      "requiredForGo": true,
+      "automated": true,
+      "blockedWhenMissing": "GitHub API returned 403 on comment post or issue close attempt.",
+      "evidence": [
+        "Preflight GitHub permission check passes: token has issue:write and issues:write scopes.",
+        "Repository is not archived.",
+        "No 403 errors from GitHub API during preflight check.",
+        "If 403 detected, rollback is metadata-only and operatorActionRequired is true."
+      ]
+    },
+    {
+      "id": "idempotencyCheck",
+      "title": "Idempotency check",
+      "failClosed": true,
+      "requiredForGo": true,
+      "automated": true,
+      "blockedWhenMissing": "Conflicting idempotency key: same key but different payload detected. Requires operator review.",
+      "evidence": [
+        "Derived idempotency key is unique for this parentRoundId.",
+        "No prior closeout record with the same key exists, OR existing record has identical payload.",
+        "If duplicate exists with identical payload, duplicateSuppressed: true.",
+        "If conflict (same key, different payload), conflictDetected: true and operatorActionRequired: true."
+      ]
+    },
+    {
+      "id": "brokerAlphaFinalizer",
+      "title": "broker-alpha finalizer check",
+      "failClosed": true,
+      "requiredForGo": true,
+      "automated": true,
+      "blockedWhenMissing": null,
+      "failedWhenMissing": "The broker attempting closeout is not broker-alpha. Only broker-alpha may close the parent issue.",
+      "evidence": [
+        "The evaluating broker matches the designated finalizer (broker-alpha).",
+        "Non-broker-alpha evaluation is informational only and does not produce a closeout action.",
+        "broker-alpha operator identity is confirmed before closeout execution."
+      ]
+    },
+    {
+      "id": "crossLaneProjectionStatus",
+      "title": "Cross-lane projection status",
+      "failClosed": true,
+      "requiredForGo": true,
+      "automated": true,
+      "blockedWhenMissing": "One or more lane parent projections have state blocked.",
+      "evidence": [
+        "All lane parent projections have state projected or done.",
+        "No lane projection has state pending or conflict.",
+        "If any projection is blocked, the blocker reason is documented for operator review.",
+        "If any projection is pending, the round is NO_GO (not BLOCKED)."
+      ]
+    },
+    {
+      "id": "commentOnlyGate",
+      "title": "Comment-only approval gate",
+      "failClosed": true,
+      "requiredForGo": true,
+      "automated": true,
+      "blockedWhenMissing": "comment_only mode selected but comment body is empty, contains unapproved content, or idempotency check fails.",
+      "failedWhenMissing": "comment_only mode requires a non-empty draft comment body; dry-run or simulate mode does not produce a closeout comment.",
+      "evidence": [
+        "Mode is comment_only and a non-empty draft comment body is produced.",
+        "Draft comment is human-readable before posting (operator may preview).",
+        "GitHub permission check passes before comment attempt.",
+        "Idempotency key prevents duplicate comment posting.",
+        "Close/merge/ACK/replay/DB mutation/restart/deploy remain disabled; comment_only posts a comment only, not a close decision."
+      ]
+    }
+  ],
+  "roundLanes": {
+    "a2a-plane-worker-alpha": {
+      "owner": "team1-worker-alpha",
+      "issue": "a2a-plane#396 (internal tracker, private)",
+      "role": "Parent-round closeout go/no-go matrix spec/runbook and validation fixture"
+    }
+  }
+}

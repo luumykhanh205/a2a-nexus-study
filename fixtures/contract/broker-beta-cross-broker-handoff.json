@@ -1,0 +1,159 @@
+{
+  "fixtureId": "a2a-nexus.contract.broker-beta-cross-broker-handoff.v1",
+  "contract": "contracts/a2a/broker-handoff-protocol.md",
+  "description": "Public-safe cross-broker proof fixture showing broker-alpha can request a Team2 handoff while broker-beta remains broker of record and owns worker assignment.",
+  "round": "a2a-vnext-contract-smoke-crossbroker-20260510",
+  "team": "team2",
+  "worker": "worker-epsilon",
+  "sourceBrokerId": "broker-alpha",
+  "destinationBrokerId": "broker-beta",
+  "brokerOfRecord": "broker-beta",
+  "sourceIssueUrl": "a2a-plane#151 (internal tracker, private)",
+  "handoffEnvelope": {
+    "idempotencyKey": "issue-151:team2-worker-epsilon:broker-beta-cross-broker-proof",
+    "sourceBrokerId": "broker-alpha",
+    "destinationBrokerId": "broker-beta",
+    "brokerOfRecord": "broker-beta",
+    "requestedTeamId": "team1",
+    "destinationTeamId": "team2",
+    "summary": "Validate broker-beta-owned Team2 handoff semantics with synthetic fixture evidence only"
+  },
+  "policyInvariants": {
+    "destinationBrokerIsBrokerOfRecord": true,
+    "sourceBrokerMayCreateHandoffOnly": true,
+    "sourceBrokerDoesNotDispatchDestinationWorkers": true,
+    "destinationBrokerOwnsWorkerAssignment": true,
+    "peerCredentialsAreScopedToHandoff": true,
+    "providerSendIsAcceptedSendOnly": true
+  },
+  "peerScopes": {
+    "create": "handoff:create",
+    "status": "handoff:status",
+    "evidence": "handoff:evidence"
+  },
+  "scenarios": [
+    {
+      "name": "broker-beta-accepts-handoff-and-assigns-team2-worker",
+      "given": {
+        "authenticatedPeer": "broker-alpha",
+        "grantedScopes": [
+          "handoff:create",
+          "handoff:status",
+          "handoff:evidence"
+        ],
+        "envelopeRef": "handoffEnvelope"
+      },
+      "when": {
+        "operation": "handoff.create"
+      },
+      "then": {
+        "state": "accepted",
+        "destinationTaskId": "task-broker-beta-crossbroker-001",
+        "brokerOfRecord": "broker-beta",
+        "workerPool": "team2",
+        "assignedWorkerId": "worker-team2-worker-epsilon-fixture",
+        "assignedByBroker": "broker-beta",
+        "sourceBrokerDispatchedWorker": false,
+        "terminalOutboxAckMutated": false,
+        "liveProviderSend": false
+      }
+    },
+    {
+      "name": "duplicate-handoff-returns-existing-broker-beta-task",
+      "given": {
+        "existingDestinationTaskId": "task-broker-beta-crossbroker-001",
+        "existingEnvelopeHash": "sha256:broker-beta-crossbroker-public-fixture"
+      },
+      "when": {
+        "operation": "handoff.create",
+        "idempotencyKey": "issue-151:team2-worker-epsilon:broker-beta-cross-broker-proof",
+        "envelopeHash": "sha256:broker-beta-crossbroker-public-fixture"
+      },
+      "then": {
+        "status": "deduplicated",
+        "destinationTaskId": "task-broker-beta-crossbroker-001",
+        "newTaskCreated": false,
+        "brokerOfRecord": "broker-beta"
+      }
+    },
+    {
+      "name": "missing-create-scope-refuses-before-task-creation",
+      "given": {
+        "authenticatedPeer": "broker-alpha",
+        "grantedScopes": [
+          "handoff:status"
+        ]
+      },
+      "when": {
+        "operation": "handoff.create"
+      },
+      "then": {
+        "status": "refused",
+        "reason": "missing handoff:create scope",
+        "destinationTaskCreated": false,
+        "workerDispatched": false
+      }
+    },
+    {
+      "name": "terminal-evidence-relay-is-redacted-metadata-only",
+      "given": {
+        "authenticatedPeer": "broker-alpha",
+        "grantedScopes": [
+          "handoff:evidence"
+        ],
+        "destinationTaskId": "task-broker-beta-crossbroker-001",
+        "terminalEvidence": {
+          "kind": "pr",
+          "url": "a2a-plane PR #0000 (internal tracker, private)",
+          "summary": "Fixture PR evidence prepared by broker-beta-owned Team2 task",
+          "redacted": true
+        }
+      },
+      "when": {
+        "operation": "handoff.evidence.relay"
+      },
+      "then": {
+        "evidenceRelayed": true,
+        "evidenceClass": "redacted-terminal-metadata",
+        "providerSendEvidenceClass": "accepted-send",
+        "terminalAckMayBeRecorded": false,
+        "terminalOutboxAckMutated": false,
+        "liveProviderSend": false
+      }
+    }
+  ],
+  "noLiveFixtureCommands": [
+    "node test/conformance/check-contract-fixtures.mjs",
+    "npm run test:conformance"
+  ],
+  "visibilityGaps": [
+    {
+      "gap": "provider-send-acceptance-does-not-prove-requester-visible-receipt",
+      "mitigation": "record provider send only as accepted-send evidence and require redacted terminal evidence links for handoff status"
+    },
+    {
+      "gap": "source-broker-status-read-does-not-grant-worker-log-access",
+      "mitigation": "return destination task state and redacted terminal evidence only"
+    },
+    {
+      "gap": "missing-handoff-evidence-scope-prevents-terminal-relay",
+      "mitigation": "fail closed without mutating the destination task evidence trail"
+    }
+  ],
+  "safetyConfirmations": {
+    "syntheticFixtureOnly": true,
+    "noProductionDeployOrRestart": true,
+    "noProductionDatabaseMutation": true,
+    "noLiveProviderSend": true,
+    "noTerminalOutboxAckMutation": true,
+    "noSecretRotationOrDisclosure": true,
+    "noHostSpecificPrivatePath": true,
+    "noSourceBrokerDirectWorkerDispatch": true
+  },
+  "v0Freeze": {
+    "frozenAt": "2026-05-10T01:30:00+09:00",
+    "round": "a2a-vnext-contract-smoke-crossbroker-20260510",
+    "scope": "cross-broker handoff fixture and Team2 public-safe proof",
+    "nonAckBoundary": "provider send success and provider message ids are accepted-send evidence only, not requester-visible receipt or terminal ACK"
+  }
+}

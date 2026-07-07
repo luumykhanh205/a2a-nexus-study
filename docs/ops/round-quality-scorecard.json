@@ -1,0 +1,1098 @@
+{
+  "$comment": "Round-quality scorecard (#1220 PR 3). One entry per closed improvement track or A2AD round wave. Metrics are the feedback loop for guardpack/process changes: carryOverCount = deliverables that had to be re-tracked in a follow-up issue; falseFindingCount = audit/verification findings later corrected as wrong; reworkIssueCount = issues opened solely to redo or complete previously-closed work; legacyIncompleteCloses = checklist-incomplete completed-closes observed (one-time baseline from the first closeout-hygiene run). Optional failureBreakdown (#1236) maps finalizer-assigned failure categories (spec_ambiguity | implementation_defect | environment | acceptance_misconfigured | scope_drift | other) to counts; every counted category needs an evidence narrative. Validated fail-closed by scripts/check-round-quality-scorecard.mjs. Optional dialectic health metrics substantiveLaneCount/dispatchedLaneCount record aggregate lane counts only; substantive counts reuse the a2ad-finalizer-gate evidence-class criterion. Counts only — no personal identifiers, no private channels.",
+  "entries": [
+    {
+      "id": "improvement-track-2026-07",
+      "window": {
+        "from": "2026-07-01",
+        "to": "2026-07-02"
+      },
+      "scope": "#1183/#1198/#1217 umbrellas and their child issues",
+      "metrics": {
+        "carryOverCount": 2,
+        "falseFindingCount": 2,
+        "reworkIssueCount": 2,
+        "legacyIncompleteCloses": 51
+      },
+      "evidence": [
+        "carry-over: C6 e2e re-tracked #1204 -> #1209 -> #1215",
+        "false findings: #1209 R2 (synonym miss) and R5 (config-layer misread), corrected in the #1209 audit-correction comment",
+        "rework issues: #1192 (post-closeout gaps), #1209 (C6 residual completion)",
+        "legacy incomplete closes: closeout-hygiene run 28568436975 first live report"
+      ],
+      "recordedAt": "2026-07-02"
+    },
+    {
+      "id": "a2a-nexus-1219-q2-closeout-2026-07-02",
+      "window": {
+        "from": "2026-07-02",
+        "to": "2026-07-02"
+      },
+      "scope": "#1219 docker-runner verification-embedded Q2 closeout under umbrella #1217",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "acceptancePayloadLanes": 6,
+        "acceptancePayloadPassed": 4
+      },
+      "failureBreakdown": {
+        "other": 2
+      },
+      "evidence": [
+        "A2A round a2a-nexus-1219-acceptance-r1-20260702 dispatched 6 lanes with task payload acceptance.command=node scripts/worker-artifact-rollout-guard.mjs --deployed",
+        "implementation adds postPatchVerification, diffHygiene, and reproducibility manifest evidence for #1219 PR1/PR2/PR3 scope",
+        "local gates: docker-runner package parity and npm run check passed before merge",
+        "baseline comparison: previous improvement-track-2026-07 had carryOverCount=2 and falseFindingCount=2; this closeout records 0/0 at close time",
+        "failure classification (retro, #1236): other: 2 — the two failed acceptance lanes predate the taxonomy and per-lane failure logs were not retained in repo-visible evidence; reclassify if the round logs surface"
+      ],
+      "recordedAt": "2026-07-02"
+    },
+    {
+      "id": "a2a-nexus-1233-p1-closeout-2026-07-03",
+      "window": {
+        "from": "2026-07-03",
+        "to": "2026-07-03"
+      },
+      "scope": "#1233 docker-runner red-green baseline P1 closeout under umbrella #1232",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 1
+      },
+      "evidence": [
+        "implemented via PR #1238 (merge 49a2983): baseline policy off/record/require-red with record default, pre-patch run ordering asserted structurally, vacuous verdict blocks with dedicated exit 44 before patch application",
+        "independent finalizer review on merged main: runner-manifest tests 29/29, spec reconciliation 5/5 Scope items, verdict PASS (#1233 review comment)",
+        "evidence-gate deviation: required pre-change RED log missing from the PR body; retro-filled in the #1233 review comment (pre-#1238 schema REJECTS baseline evidence via ajv, post-#1238 ACCEPTS) — P2+ lanes must attach the RED log at PR time",
+        "baseline comparison: previous rounds recorded carryOver 2->0 and falseFinding 2->0; this closeout holds 0/0/0 with one process deviation retro-corrected"
+      ],
+      "recordedAt": "2026-07-03"
+    },
+    {
+      "id": "a2a-nexus-1234-p2-closeout-2026-07-03",
+      "window": {
+        "from": "2026-07-03",
+        "to": "2026-07-03"
+      },
+      "scope": "#1234 broker Definition-of-Ready task-readiness lint P2 closeout under umbrella #1232",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 1
+      },
+      "evidence": [
+        "implemented via PR #1240 (merge bdd96a4): task-readiness.ts requires acceptance/declaredScope.paths/evidenceGate on patch tasks, spec_underspecified + details.missing on enforce, warn default pinned by test, idempotent replay precedes the lint",
+        "independent finalizer review on merged main: task-readiness tests 6/6, gate targeting verified non-vacuous against real TaskKind values, verdict PASS (#1234 review comment)",
+        "retro functional red-green probe by the reviewer: PRE-#1240 tree returns 201 for an underspecified patch task even with enforce requested; POST-#1240 returns 400 spec_underspecified (#1234 review comment)",
+        "evidence-gate deviation (2nd consecutive): required pre-change RED log missing from the PR body despite the flag raised after P1 — proposal recorded to make the RED log a blocking finalizer closeout check when P4 lands disposition rules",
+        "non-blocking findings carried to P3/P4 lanes: normalizeTaskReadinessMode coerces unknown config values to warn (fail-open typo path); warn-mode evidence annotation not implemented (console.warn only)"
+      ],
+      "recordedAt": "2026-07-03"
+    },
+    {
+      "id": "a2a-nexus-1235-p3-closeout-2026-07-03",
+      "window": {
+        "from": "2026-07-03",
+        "to": "2026-07-03"
+      },
+      "scope": "#1235 docker-runner declared-scope drift P3 closeout under umbrella #1232",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "failureBreakdown": {
+        "other": 2
+      },
+      "evidence": [
+        "implemented via PR #1243 (merge 8bfd904): diffHygiene.scope mode off/warn/block with warn default, scopeDrift evidence {declared,outside,level}, directory-boundary prefix matching, skip when declaredScope absent, P2 follow-up normalizeTaskReadinessMode now fails closed on typo values",
+        "first fully evidence-compliant lane: pre-change RED logs attached in the PR body at review time (TS build failure on scopeDrift types; broker typo-mode test pre-fix FAIL) — evidenceGateDeviationCount drops to 0 after two consecutive retro-filled rounds",
+        "independent finalizer review on merged main: runner-manifest tests 32/32, task-readiness tests 7/7, 7 reviewer-side semantic probes all correct including prefix-boundary (packages/broker does not match packages/broker-evil), verdict PASS (#1235 review comment)",
+        "failure classification (#1236 first live use): other: 2 — two plan lanes reported failed in the PR #1243 readback without repo-visible failure logs; reclassify if lane logs surface",
+        "dogfooding: the dispatch carried the #1234 readiness payload (acceptance/declaredScope/evidenceGate) — first live use of the Definition-of-Ready fields",
+        "non-blocking findings for a later drive-by: warn-level/skip/default-warn semantics verified by reviewer probes but not pinned by unit tests; dead SCOPE_DECLARED_PATHS shell variable; block reuses shared exit 5 (accepted variant, distinguishable via summary line and scopeDrift.level)"
+      ],
+      "recordedAt": "2026-07-03"
+    },
+    {
+      "id": "a2a-nexus-1237-p5-closeout-2026-07-03",
+      "window": {
+        "from": "2026-07-03",
+        "to": "2026-07-03"
+      },
+      "scope": "#1237 broker independent-review evidence P5 closeout under umbrella #1232 (final lane)",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "failureBreakdown": {
+        "acceptance_misconfigured": 2,
+        "environment": 3
+      },
+      "evidence": [
+        "implemented via PR #1246 (merge 5cdc391): opt-in payload.review.required contract, ValidationKind review, three fail-closed rejection codes (evidence missing / not independent / verdict failed, warn also rejected), operators.md reviewer-input protocol and medium+ guidance",
+        "second consecutive evidence-compliant lane: pre-change RED logs in the PR body (ValidationKind TS error, three failing rejection tests) — evidenceGateDeviationCount holds at 0",
+        "independent finalizer review on merged main: worker-review tests 9/9 (6 unit + 2 completeTask integration + 1 server route), spec reconciliation complete, verdict PASS (#1237 review comment)",
+        "failure classification acceptance_misconfigured: 2 — both R1 team waves attached executable acceptance to planning lanes (exit 127 in worker runtime cwd); taxonomy loop closed live: R2 dispatch corrected and retained declaredScope/evidenceGate dogfooding",
+        "failure classification environment: 3 — two T1 lanes blocked on zero_files source projection and one T2 lane handler failure before analysis, per the PR #1246 readback",
+        "follow-up candidates recorded in the #1237 review comment: single result.validation slot overload when acceptance and review.required combine (review verdict satisfies the acceptance gate); P3 drive-bys (test pins, dead shell variable) deferred by documented finalizer decision"
+      ],
+      "recordedAt": "2026-07-03"
+    },
+    {
+      "id": "a2a-nexus-1249-f2-closeout-2026-07-04",
+      "window": {
+        "from": "2026-07-03",
+        "to": "2026-07-04"
+      },
+      "scope": "#1249 multi-validation evidence F2 phase-1 closeout (#1232 follow-up track)",
+      "metrics": {
+        "carryOverCount": 1,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "evidence": [
+        "implemented via PR #1251 (merge 579626d): optional result.validations[] with kind-aware matching (acceptance->smoke, review->review), legacy singleton preserved with structured legacy_acceptance_validation_kind_mismatch warning, normalizer deep-copy and retention reachability for array artifactIds",
+        "third consecutive evidence-compliant lane, best RED form yet: functional probes on the pre-change tree in the PR body (validations[] rejected as acceptance_evidence_missing; singleton fail-open path produced no warning)",
+        "independent finalizer review on merged main: worker-acceptance + worker-review tests 27/27, spec items 1-3 reconciled, verdict PASS phase 1 (#1249 review comment)",
+        "carry-over: 작업 단위 4 (warn->reject cutoff, operator-approval-gated) deliberately deferred by the PR but the issue closed without a disposition tracking it — re-tracked as #1252; first non-zero core metric since the baseline, counted per the carryOverCount definition",
+        "failureBreakdown omitted: the readback reports lanes blocked/degraded by zero_files projection and handler failures (3rd consecutive round) but lane-level counts are not recoverable — exactly the countability gap #1248 (F1) is scoped to close; recurring zero_files projection flagged as a dispatch-infra defect candidate"
+      ],
+      "recordedAt": "2026-07-04"
+    },
+    {
+      "id": "a2a-nexus-1248-f1-closeout-2026-07-04",
+      "window": {
+        "from": "2026-07-04",
+        "to": "2026-07-04"
+      },
+      "scope": "#1248 failed-lane readback preservation F1 closeout (#1232 follow-up track)",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "failureBreakdown": {
+        "environment": 2
+      },
+      "evidence": [
+        "implemented via PR #1254 (merge 4c7e150): failed-lane readback contract in operators.md (5 fields), TaskError.details stage/excerpt normalized at broker write time (stage whitelist, excerpt bounded 20 lines / 4000 chars, secret/PII/private-path redaction), safe-subset projection in task list read paths, scorecard other-majority warning (non-blocking, legacy-ignorable)",
+        "fourth consecutive evidence-compliant lane: pre-change RED probes in the PR body (missing redaction contract assertion; evaluateScorecardWarnings export absent)",
+        "independent finalizer review on merged main: broker tests 14/14 + scorecard tests 10/10 + hostile-fixture reviewer probe with zero leaks across token/header/env/email/phone/path/chat-id patterns, verdict PASS (#1248 review comment)",
+        "failure classification environment: 2 — two lanes hit handler failures per the PR #1254 readback; the zero-file projection lanes (4th consecutive round) remain uncounted because the readback contract landed after this round's dispatch — countability is expected from the next round onward",
+        "process nit recorded (not a carry-over): second consecutive issue closed without a disposition comment; finalizer review comments are filling the role but the closer should leave the item-by-item disposition per protocol"
+      ],
+      "recordedAt": "2026-07-04"
+    },
+    {
+      "id": "a2a-nexus-1255-sweep-closeout-2026-07-04",
+      "window": {
+        "from": "2026-07-04",
+        "to": "2026-07-04"
+      },
+      "scope": "#1252/#1250/#1228-L3 consolidated hardening sweep via PR #1255 (operator-directed 3-lane exception)",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "failureBreakdown": {
+        "environment": 1
+      },
+      "evidence": [
+        "implemented via PR #1255 (merge b35d133): #1252 createdAt-based cutoff rejecting legacy non-smoke singleton acceptance (pre-cutoff keeps warning), #1250 scope-drift warn/skip/default pin tests + dead shell variable removal, #1228 L3 SHA-pinning across all 6 workflows with source tag comments behind the new workflow-action-pinning core gate (25 core / 35 of 54)",
+        "fifth consecutive evidence-compliant round: per-lane RED/mutation logs in the PR body, including the mutation-evidence form #1250 prescribed (default-warn pin failing on a mutated tree)",
+        "independent finalizer review on merged main: pinning+permissions gates green, gate/tiering tests 15/15, broker acceptance 15/15, runner-manifest 36/36; reviewer boundary probes exact (pre-cutoff warn-accept, post-cutoff reject, smoke unaffected; pinning gate catches tag-pinned and comment-less mutations), verdict PASS x3 (PR #1255 review comment)",
+        "consolidation: three lanes in one PR under an explicit operator sweep instruction with per-lane evidence — recorded as an accepted operator-directed exception to 1-lane-1-PR, not a deviation",
+        "verification boundary: SHA-tag correspondence rests on the round's lookup plus behavioral evidence (CI executed all pinned actions green); the new gate prevents regression to tag pins",
+        "failure classification environment: 1 — one lane failed with handler_exit_nonzero per the readback; zero_files projection lanes (5th consecutive round) still reported as several without per-lane counts despite the #1248 contract existing — next round should instruct workers/finalizers to emit the 5-field failed-lane readback, and the zero_files root cause deserves its own dispatch-infra lane"
+      ],
+      "recordedAt": "2026-07-04"
+    },
+    {
+      "id": "a2a-nexus-1257-closeout-2026-07-04",
+      "window": {
+        "from": "2026-07-04",
+        "to": "2026-07-04"
+      },
+      "scope": "#1257 zero_files source-projection root-cause lane closeout (dispatch-infra track)",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "evidence": [
+        "implemented via PR #1258 (merge c4f96e9): source_projection_empty entry gate counting all three source carriers with dispatch-stage count-only excerpt (warn default, enforce rollout shared with #1234), and source_projection_blocked task failure converting blocked-but-successful bridge runs into real failures carrying the #1248 stage/excerpt contract",
+        "sixth consecutive evidence-compliant round: pre-change RED probes in the PR body (enforce-mode 201-accept of an empty source-only analysis task; bridge zero_files without failureReadback)",
+        "independent finalizer review on merged main: task-readiness 12/12 + bridge/handler 46/46, five reviewer boundary probes exact (empty rejected with dispatch-stage excerpt, either carrier ok, plain analyze exempt, patch DoR regression-free), verdict PASS (#1257 review comment)",
+        "discovery status: the localization mechanism is structural (empty-at-dispatch vs lost-before-worker distinguished by error code); the root-cause finding comment on #1257 is pending the next live round, whose evaluation must record which code fired",
+        "success criterion carried forward: next round's zero_files lanes must appear as integer counts in failureBreakdown instead of several, and zero occurrences after the enforce flip"
+      ],
+      "recordedAt": "2026-07-04"
+    },
+    {
+      "id": "a2a-rollout-canary-20260704",
+      "window": {
+        "from": "2026-07-04",
+        "to": "2026-07-04"
+      },
+      "scope": "revision 176a788 live-fleet rollout and sourceBundle canary verification (operator-executed, #1257 효과 측정 1단계)",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "evidence": [
+        "operator-executed rollout: both live brokers rebuilt to revision 176a788, 7 persistent + 2 mobile workers synced (artifact + Docker runner env), all health checks and service states green; approval-sensitive actions (broker rebuild/recreate, worker restarts) performed directly by the operator",
+        "canary a2a-rollout-canary-20260704T041612Z, identical on both brokers: empty sourceBundle lane failed-closed (no longer flows as blocked-but-successful), normal sourceBundle lane succeeded with the rollout source-visible marker confirmed — the #1257/#1258 guards are proven in production without false positives",
+        "no repo source changes in this round — deployment and verification only; the fleet now runs every gate from the #1232 track plus the follow-up lanes (F1/F2 cutoff/#1257 guards)",
+        "standing obligation unchanged: the next organic (non-canary) dispatch wave must report integer error-code counts (source_projection_empty vs source_projection_blocked) to localize the historical zero_files root cause — recorded on #1257",
+        "boundary: no Gateway restart, DB prune/replay/migration, ACK/outbox mutation, release/tag/publish, or GitHub settings/history change per the operator rollout report"
+      ],
+      "recordedAt": "2026-07-04"
+    },
+    {
+      "id": "a2a-nexus-v1-codeql-triage-20260704",
+      "window": {
+        "from": "2026-07-04",
+        "to": "2026-07-04"
+      },
+      "scope": "#1262 V1 organic observation round: CodeQL triage 21/21 + gate dogfooding under umbrella #1261",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "failureBreakdown": {
+        "environment": 11,
+        "acceptance_misconfigured": 1
+      },
+      "evidence": [
+        "implemented via PR #1264 (merge 9bff3ad): all 21 open CodeQL alerts classified (3 fixed / 2 hardened / 12 false-positive / 4 acceptable-risk) with per-alert rationale in docs/ops/codeql-triage-2026-07.md; 3 real fixes verified line-by-line by the reviewer (ReDoS linear scanner + 2048-CRLF regression test, escapeRegExp on both dynamic regexes, execSync to execFileSync) — plugin 15/15 and preflight 11/11 re-run green",
+        "first integer-count readback in scorecard history: the #1257 discovery data landed — source_projection_empty 0, source_projection_blocked 7 — eliminating the dispatch-build hypothesis and localizing the historical zero_files loss to the broker-to-worker side (#1257 discovery comment)",
+        "reviewer code finding during evaluation: intake/consumption contract mismatch — the readiness gate accepts three source carriers while the bridge reads only sourceBundle.files; specced as V2 #1265 with the excerpt-confirmation step (no guessing)",
+        "failure classification environment: 11 — 7 source_projection_blocked lanes (reclassify per V2 excerpt confirmation if the carrier mismatch explains them as implementation_defect), 1 bounded blocked analysis, 1 adapter failure, 2 handler failures; acceptance_misconfigured: 1 — invalid acceptance shape in the first manifest, corrected in R2 (2nd occurrence of this category: dispatch-template acceptance lint is a candidate)",
+        "uncounted with reason: 1 lane non-terminal at readback cutoff; 5 lanes on the second broker lost readback because the readback helper was not provisioned there (ops gap, noted in the #1262 review)",
+        "V3 inputs partially ready: all lanes carried DoR payloads; broker warn-log tallies (spec_underspecified / source_projection_empty counts) still need operator collection before the enforce verdict on #1263"
+      ],
+      "recordedAt": "2026-07-04"
+    },
+    {
+      "id": "a2a-nexus-1265-v2-closeout-2026-07-04",
+      "window": {
+        "from": "2026-07-04",
+        "to": "2026-07-04"
+      },
+      "scope": "#1265 V2 source-carrier contract unification closeout under umbrella #1261",
+      "metrics": {
+        "carryOverCount": 1,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "evidence": [
+        "implemented via PR #1268 (merge 644f186): bridge now merges the same three source carriers the readiness gate accepts, content-field reading aligned (content/contentText/text/summary), carrier-set equality invariant documented, per-carrier regression fixtures both complete with canonicalFileCount 2",
+        "eighth consecutive evidence-compliant round: RED in the PR body shows both carrier tests failing blocked!==done on the pre-fix tree; bridge tests 6/6 re-run independently",
+        "carry-over: 작업 단위 2 (V1 blocked-lane excerpt confirmation) not recorded and the issue closed without a disposition (3rd consecutive) — folded into the #1257 standing final criterion, which supersedes it: next organic round at source_projection_blocked 0 resolves both",
+        "reviewer wiring finding fixed in this record PR: scripts/a2a-warn-log-aggregate.test.mjs was registered nowhere and never ran in CI — manifest entry added, full manifest suite re-run green; meta-gap noted (nothing enforces manifest registration of new scripts test files — small absence-sweep gate candidate)",
+        "accepted variant: carrier logic remains two parallel copies (TS gate vs mjs bridge) instead of the spec's shared single-source helper — per-carrier tests mitigate; a shared JSON parity fixture asserted by both suites is the drive-by candidate",
+        "failureBreakdown omitted with reason: the V2 planning-round readback regressed to several-lanes wording (expected pre-fix reproductions, but integer counts were still due) — readback discipline re-flagged for the next dispatch; honest missing-log record for warn tallies keeps the V3 verdict blocked on retained host logs or task-readback-derived evidence"
+      ],
+      "recordedAt": "2026-07-04"
+    },
+    {
+      "id": "a2a-nexus-v4-dispatch-wave-20260704",
+      "window": {
+        "from": "2026-07-04",
+        "to": "2026-07-04"
+      },
+      "scope": "#1270 V4 final-verdict dispatch wave (NOT GO — issue stays open) plus V2 rollout, sourceFiles-only canary, and the #1271 hotfix",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0,
+        "substantiveLaneCount": 2,
+        "dispatchedLaneCount": 10
+      },
+      "failureBreakdown": {
+        "implementation_defect": 5,
+        "environment": 1
+      },
+      "evidence": [
+        "operator rollout to 58ea913 across both brokers and nine workers; the rollout canary caught a real defect before the wave — the Hermes bridge still dropped sourceFiles[] (3rd parallel-copy drift instance), hotfixed as PR #1271 with RED blocked!==done evidence and re-verified green on both brokers",
+        "V4 dispatch 10/10 lanes with fully-integer readback: source_projection_blocked 5, openclaw_analysis_failed 1, queued nonterminal 1, substantive NO-GO 2 (required files missing from projection), no-live confirmation 1 — the readback discipline holds",
+        "verdict NOT GO: the #1257 final criterion (blocked 0) is unmet, but the failure surface moved — small canary passes both brokers while large organic manifests block on Hermes-path workers only; size-dependent, Hermes-specific",
+        "failure classification implementation_defect: 5 — reviewer code investigation found the 4th parallel-copy drift (Hermes normalizeEmbeddedSourceFile lacks the summary content field the gate and local bridge accept) and live budget-drop candidates (16 files / 24KB / 160KB caps); exact drop condition pends V5 excerpt exposure because current excerpts carry counts but not drop reasons; environment: 1 — openclaw_analysis_failed lane",
+        "V3 verdict inputs recorded on the wave: spec_underspecified 0 and source_projection_empty 0 during the V4 dispatch window (retained logs and task readback agree) — the DoR and projection entry gates saw zero violations from a fully-populated organic dispatch",
+        "next lane specced as V5 #1272: shared carrier/content normalization helper for both bridges + handler, parity fixture across four test suites, drop-reason excerpt exposure, V4-shape reproduction fixture (operator to provide payload field shapes); #1270 L1-L3 re-dispatch after V5",
+        "dialectic health: V4 dispatched 10 lanes and produced 2 substantive lanes by the existing a2ad-finalizer-gate evidence-class criterion; readiness_only/generic_ack/wrapper/projection failures are counted non-substantive"
+      ],
+      "recordedAt": "2026-07-04"
+    },
+    {
+      "id": "a2a-nexus-v5-closeout-wave-20260704",
+      "window": {
+        "from": "2026-07-04",
+        "to": "2026-07-04"
+      },
+      "scope": "#1272 V5 implementation + fleet rollout + V4 retry closeout (PRs #1274/#1276/#1277/#1278, final revision 18d5312) — the zero_files mystery is CLOSED",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "failureBreakdown": {
+        "acceptance_misconfigured": 1,
+        "environment": 1
+      },
+      "evidence": [
+        "final criterion met: V4 retry lanes on the previously-blocked nodes all succeeded with source_projection_blocked 0 and openclaw_analysis_failed 0 (aggregate 3/3 succeeded); carrier readback exposes totalFiles=19 with max_files/per_file_truncation coordinates instead of silent loss — the 7-round zero_files mystery is closed and the V2 excerpt carry-over resolves with it",
+        "root cause confirmed in code by the #1278 fix: the Hermes bridge extracted payload from truncatable message text instead of the intact structured payload file the handler wrote (payload = payloadFromStructuredEnv(...) || extractPayload(message) inverts the priority) — matching the finalizer's delivery-loss diagnosis on #1272; #1277 additionally stopped model-reported zero_files from overwriting bridge-local projection telemetry",
+        "the large-manifest canary on a previously-blocked node — added per the coverage-gap finding — caught both hotfix defects before the retry wave (canary regime working twice in one day); rollout lesson recorded operator-side: large-manifest canary is now a release blocker",
+        "independent finalizer verification: PR #1274 reviewed line-by-line with merge-unblock disposition (one mobile-worker GO substituted by a blocker-catching review lane + a Team1 worker GO per the #1237 contract), all suites re-run 77/77 pre-merge and 79/79 on final main",
+        "failure classification acceptance_misconfigured: 1 — read-only GO/NO-GO review lane routed down a patch/no-diff adapter path, filed as #1275; environment: 1 — one Hermes SIGABRT lane in the review wave; pre-fix zero_files reproductions during review waves are not re-counted (they are the tracked defect under repair)",
+        "V3 verdict inputs complete: spec_underspecified 0 and source_projection_empty 0 held across the V4/V5 waves in both retained logs and task readbacks — enforce promotion conditions for the shared A2A_TASK_READINESS_MODE knob are met"
+      ],
+      "recordedAt": "2026-07-04"
+    },
+    {
+      "id": "a2a-nexus-final-lanes-closeout-20260704",
+      "window": {
+        "from": "2026-07-04",
+        "to": "2026-07-04"
+      },
+      "scope": "#1261 track-closing round: manifest coverage gate + create-time acceptance validation + read-only review routing fix (PRs #1280/#1281/#1282) — umbrella #1261 and #1275 closed",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "failureBreakdown": {
+        "environment": 4
+      },
+      "evidence": [
+        "L1 PR #1280: check-release-gate-manifest-coverage.mjs core gate (discovered=56 missing=0 on final main; tiering bumped to core 26 / 36 of 55); natural RED independently reproduced by the finalizer on the pre-#1269 tree — missing=1 naming exactly scripts/a2a-warn-log-aggregate.test.mjs, exit 1",
+        "require-red HOLD lifted (#1263): first live opt-in use ran on the L1 lane and behaved exactly as designed — the acceptance command fails on the pre-patch tree and passes after; no vacuous false positives observed",
+        "L2 PR #1281: malformed payload.acceptance now rejected at POST /tasks with 400 acceptance_malformed + details.reason (create-route throw verified in diff, reviewer parse probe returns acceptance_malformed, in-flight tasks unaffected by test); L3 PR #1282: read-only GO/NO-GO review lanes route to the analysis bridge instead of the docker patch/no-diff path, mobile canary PASS (analysisStatus=done, taskReceipt.totalFiles=1) — #1275 closed",
+        "failure classification environment: 4 — handler_exit_nonzero lanes (1 Team1 + 3 Team2) per the round readback; the 23 acceptance_failed lanes are NOT counted as lane defects: the broad dispatch started before the three implementation PRs merged, so post-patch acceptance evaluated stale source — sequencing artifact per the established pre-fix-reproduction precedent",
+        "process lesson recorded: dispatch implementation lanes after (or pinned to) the revision their acceptance targets, or re-dispatch after merge — authoritative closeout for this round is the per-PR RED/GREEN evidence plus the post-merge mobile canary, as the operator recorded on #1261/#1275",
+        "enforce counters clean for the third consecutive window (spec_underspecified 0 / source_projection_empty 0 / acceptance_malformed 0); the A2A_TASK_READINESS_MODE=enforce flip remains the only open action, approval-gated on #1263 — scope-block template recommendation stays HOLD (still no scope-warn observations)"
+      ],
+      "recordedAt": "2026-07-04"
+    },
+    {
+      "id": "a2a-nexus-1263-enforce-confirmation-20260705",
+      "window": {
+        "from": "2026-07-04",
+        "to": "2026-07-05"
+      },
+      "scope": "#1263 A2A_TASK_READINESS_MODE=enforce flip + confirmation canaries (operator-executed) — the convergence track and the 2026-07 quality campaign close",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 1,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "evidence": [
+        "operator flipped A2A_TASK_READINESS_MODE=enforce on both brokers with restart, /livez 200 and build revision confirmed; 6/6 confirmation canaries PASS (per broker: DoR-compliant lane succeeded, underspecified patch task 400 spec_underspecified, empty source-only task 400 source_projection_empty)",
+        "first-hour watch: zero unexpected rejections of healthy lanes — the enforce flip is clean; the DoR lint (#1234) and empty-projection entry gate (#1257/#1258) are now fail-closed in production, completing the two-stage rollouts started in the #1232 track",
+        "false finding: 1 — the operator's cron log scanner misclassified 8 Node SQLite ExperimentalWarning lines (4 x 2 brokers) as unexpected canary failures; corrected publicly on #1263 before close (runtime-warning allowlist noted as a scanner lesson) — the falseFindingCount metric applies to ops tooling exactly as it applied to finalizer audits in the baseline entry",
+        "campaign ledger at close: #1263 and umbrella #1261 CLOSED, open issues 0, open PRs 0; require-red template recommendation GO, scope-block recommendation remains the sole HOLD pending scope-warn observations in future rounds",
+        "campaign totals across 17 entries: reworkIssueCount 2 and falseFindingCount 3 are dominated by the pre-gate baseline (2/2); since the gates landed, rounds recorded rework 0, false findings 1 (this entry, ops tooling), carry-overs 2 (both re-tracked and resolved) — the prevention/learning loop held through eleven consecutive evidence-compliant rounds"
+      ],
+      "recordedAt": "2026-07-05"
+    },
+    {
+      "id": "a2a-nexus-r-dw-wave-20260705",
+      "window": {
+        "from": "2026-07-05",
+        "to": "2026-07-05"
+      },
+      "scope": "#1285 R-track first wave (R1 #1286, R2 #1287, R3 #1288, R4 #1289) + #1292 dialectic lanes DW1 #1296 / DW2 #1297 — PRs #1305–#1307, #1311–#1320 and the operator-executed v0.1.0-alpha tag/Release",
+      "metrics": {
+        "carryOverCount": 1,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "evidence": [
+        "finalizer independent verification on origin/main d80e852: root release gate passes on every step except external-secrets, which fail-closed because the verification sandbox lacks gitleaks/trufflehog (environment, not a lane defect; the release prep run recorded a passing scan with 23 synthetic fixture findings); broker suite 3704/3704 pass, adjudicating the #1320 PR-body flaky-timeout note as benign",
+        "reclassification after connector recovery: the provisional R3 unit-3 carry-over was withdrawn — the #1288 closeout comment records unit 3 as not applicable because the ratchet was conditional on a root npm script-count reduction that did not occur (root=100/100 within cap), a documented disposition rather than a dropped deliverable; carryOverCount adjusted 2→1 before the scorecard PR opened",
+        "R1 #1286 complete: release evidence packet + CHANGELOG promotion (#1314), annotated tag v0.1.0-alpha on f8cae80 and a published pre-release GitHub Release; npm/Docker publication, deploy, and visibility changes stayed out of scope exactly per the operator approval boundary",
+        "R2 #1287 complete: dependabot npm ecosystem (weekly, grouped minor/patch vs separate major) + warn-only dependency-advisories signal gate registered in the release-gate inventory (56 steps), tiering counts updated consistently (37/56 default)",
+        "R3 #1288 units 1/2/4 verified: 231-line retirement inventory with embedded RED baseline, 19 completed historical validators demoted to --include-archived opt-in (default 64→45, zero deletion), broker test one-liner converted to a 16-entry manifest runner with legacyEquivalent preserved; unit 3 recorded not-applicable in the closeout (ratchet conditional on a script-count reduction that did not occur) — the closeout also discloses one Hermes SIGABRT lane in the unit-4 wave, correctly excluded from substantive evidence",
+        "R4 #1289 first six lanes verified surface-preserving: store.ts 3594→2880 and server.ts 2137→1799 via five extracted modules plus re-export shims (#1315–#1320), additions are import/re-export lists only, full unmodified suite green; broker.ts (3408) remains and the issue stays open by design",
+        "DW1 #1296 complete per spec: paired substantiveLaneCount/dispatchedLaneCount with fail-closed <= invariant, consecutive low-ratio warning (window 2, threshold 0.5), operators.md single-classifier rule, V4 wave retro-fill 2/10 asserted in tests; minor note: the PR also reformatted every existing scorecard window object to multiline — cosmetic churn outside the declared scope, recorded here since the gate accepts both forms",
+        "DW2 #1297 complete per spec: designated antithesis lane block (half-lanes/min-1, #1237 review-contract reuse, finalizer-gate evidence-class exclusions) plus a bounded plan-round mini-cycle with a skip-reason reporting convention; RED absence grep and GREEN markdown-links/check present in the PR body",
+        "carry-over 1 (remaining): the release evidence packet leaves its final merged-PR/commit backfill placeholders unfilled now that the tag landed — a one-line follow-up edit; evidence-gate compliance otherwise held across all sampled PR bodies (twelfth-plus consecutive compliant round)",
+        "dialectic health counters omitted for this entry: the finalizer had no lane-level readback for the wave (merged PRs only), and operators.md scopes the counters to rounds where readback evidence is available — operator may retro-fill dispatched/substantive counts from broker records"
+      ],
+      "recordedAt": "2026-07-05"
+    },
+    {
+      "id": "a2a-nexus-1289-lbroker1-20260705",
+      "window": {
+        "from": "2026-07-05",
+        "to": "2026-07-05"
+      },
+      "scope": "#1289 L-broker-1 contracts extraction (#1322) — R4 continuation, first broker.ts lane",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0,
+        "substantiveLaneCount": 4,
+        "dispatchedLaneCount": 5
+      },
+      "evidence": [
+        "finalizer independent verification on origin/main d251837: broker suite 3704/3704 pass; pure-move audit — broker.ts additions are import/re-export lists only, the extracted broker-contracts.ts (238 lines) carries zero runtime functions, and both moved constants are byte-identical to the removed originals; broker.ts 3408→3220",
+        "the weak dialectic caught a real defect pre-merge: the second-team review lane issued a conditional BLOCK on a missing BrokerProfilingOperation re-export (a genuine public-surface gap), the fix landed before the PR opened and validation was re-run — first recorded instance in the R4 track of a review lane preventing a surface regression",
+        "first live dialectic health counters (per operators.md #1296): dispatched 5 / substantive 4 in the impl-review round — three PASS reviews with confirmations plus the defect-finding BLOCK; one succeeded lane reported analysis without a classifiable verdict and is conservatively excluded from the substantive count",
+        "process hygiene: an earlier online round was rejected by the broker finalizer as review_evidence_missing (the #1237 review contract fail-closing on wrapper output as designed) and was re-dispatched analysis-only rather than counting wrapper/finalizer failures as evidence — the exclusion discipline the evidence classes exist for",
+        "honest environment disclosure in the PR body: a non-clean-env broker test run failed on local EDGE_SECRET leakage (401 in server persistence tests) and the clean-env rerun passed — disclosed rather than hidden, consistent with the finalizer's own environment-artifact experience this window",
+        "#1289 correctly stays open: the PR body explicitly declines to claim completion (broker.ts 3220 and store.ts 2880 follow-up split lanes declared); umbrella bookkeeping matches"
+      ],
+      "recordedAt": "2026-07-05"
+    },
+    {
+      "id": "a2a-nexus-1289-lbroker23-20260705",
+      "window": {
+        "from": "2026-07-05",
+        "to": "2026-07-05"
+      },
+      "scope": "#1289 L-broker-2 worker-runtime helpers (#1323) + L-broker-3 read helpers (#1324) — R4 continuation, four A2A rounds (discovery + impl-review per lane)",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0,
+        "substantiveLaneCount": 19,
+        "dispatchedLaneCount": 20
+      },
+      "failureBreakdown": {
+        "environment": 1
+      },
+      "evidence": [
+        "finalizer independent verification on origin/main 9fd4230: broker suite 3704/3704 pass; verbatim-move audit on all three extracted modules — helper state is injected via parameters/callbacks, the heartbeat helper preserves in-place mutation semantics including lastSeenAt (the finalizer's one flagged risk, independently confirmed by a review lane's heartbeat/persist-order check), cache write-through and parent-thread filtering preserved line-for-line; broker.ts 3220→3137",
+        "the DW2 mini-cycle pattern is visibly in production use: each lane ran a discovery/design round whose conditional PASSes set explicit boundaries (side effects stay in broker.ts; repository/cache/parent-thread semantics preserved), then an implementation round confirmed against those boundaries, with the second-team lane explicitly labeled as antithesis review in both PRs",
+        "dialectic health counters: dispatched 20 / substantive 19 across the four rounds (5 lanes x discovery + impl-review x 2 PRs) — every succeeded lane produced classifiable substantive output this wave",
+        "failure classification environment: 1 — one discovery lane exited handler_exit_nonzero and was explicitly excluded from quorum evidence in the PR body, per the established evidence-class discipline (same class as the V4-wave handler exits)",
+        "evidence-gate compliance: both PR bodies carry line-count proofs, clean-env full-suite runs, per-lane readback, and explicit non-completion declarations for #1289 (broker.ts 3137 and store.ts 2880 remain); substantive ratio for the R4 broker sub-track now reads 4/5 → 19/20 round-over-round"
+      ],
+      "recordedAt": "2026-07-05"
+    },
+    {
+      "id": "a2a-nexus-1289-lbroker4-20260705",
+      "window": {
+        "from": "2026-07-05",
+        "to": "2026-07-05"
+      },
+      "scope": "#1289 L-broker-4 evidence read helpers (#1326) — R4 continuation, three A2A rounds (discovery + impl-review + one-lane retry)",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0,
+        "substantiveLaneCount": 7,
+        "dispatchedLaneCount": 11
+      },
+      "failureBreakdown": {
+        "environment": 1
+      },
+      "evidence": [
+        "finalizer independent verification on origin/main 68a66f7: broker suite 3704/3704 pass; verbatim-move audit — all four extracted read helpers (artifact get/list, validation list, audit list) are line-for-line identical to the removed broker.ts blocks with state injected as parameters, cache write-through preserved; broker.ts 3137→3093",
+        "discovery-round antithesis input was actually consumed: two lanes raised source-bundle coverage/truncation objections in r1 and the PR body records them as inputs to the r2 implementation review — the objection-to-input loop the DW2 template intends",
+        "failure classification environment: 1 — one impl-review lane exited handler_exit_nonzero, was excluded from that round's evidence, and was retried in a dedicated third round where it PASSed on import/API compatibility; the retry-in-a-fresh-round pattern kept the failure out of quorum without losing the lane's perspective",
+        "dialectic health counters: dispatched 11 / substantive 7, conservatively counted — three r1 lanes reported only a bare succeeded status without classifiable substance and are excluded per the evidence-class criterion; the dip from 19/20 is a readback-verbosity artifact, not a lane-quality regression, and the finalizer has asked for one-line substance per lane in future PR bodies (as #1323/#1324 already did)",
+        "evidence-gate compliance: line-count proof, clean-env full-suite run, per-lane readback, and the explicit non-completion declaration (broker.ts 3093, store.ts 2880 remain) all present in the PR body"
+      ],
+      "recordedAt": "2026-07-05"
+    },
+    {
+      "id": "a2a-nexus-1289-lbroker5-20260705",
+      "window": {
+        "from": "2026-07-05",
+        "to": "2026-07-05"
+      },
+      "scope": "#1289 L-broker-5 task read helpers (#1327) — R4 continuation; DA2 #1294 design round started in parallel (no PR yet)",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "failureBreakdown": {
+        "acceptance_misconfigured": 1
+      },
+      "evidence": [
+        "finalizer independent verification on origin/main 7ce0ace: broker suite 3704/3704 pass; move audit — readBrokerTask/listBrokerTasks are line-for-line identical with cache write-through and normalize/filter/limit/sort semantics preserved; broker.ts 3093→3075",
+        "one narrow semantic delta accepted as non-blocking: getRoundStatus previously routed through the public this.listTasks() and now calls the extracted helper directly, so external subclasses overriding listTasks would no longer affect round status — no in-repo subclass or test relies on that virtual dispatch (the sqlite read-path tests that monkey-patch listTasks never query round status), but future extraction PRs should note virtual-dispatch changes explicitly",
+        "failure classification acceptance_misconfigured: 1 — the first design round failed closed because the dispatch manifest set payload.review.required=true while lanes emitted no worker validation object; the round was retried without the flag. Second occurrence of this pattern (L-broker-1 hit review_evidence_missing the same way): the formal #1237 review.required path is currently not satisfiable by the deployed workers and teams route around it with labeled analysis lanes — recommend a tracking issue for worker-side kind:review validation emission before DA1/DA2 harden the review contract further",
+        "dialectic health counters omitted: the PR body lists round ids but carries no per-lane readback (the commit message says impl-review 5/5 succeeded without per-lane substance), so nothing is classifiable under the evidence-class criterion — second consecutive readback-verbosity regression after the 19/20 high-water mark; the finalizer re-raised the per-lane one-line request on #1289 and suggests adding it to the dispatch template checklist",
+        "evidence-gate compliance otherwise held: line-count proof, clean-env full-suite run, explicit non-completion declaration (broker.ts 3075, store.ts 2880 remain), and the r1 fail-closed disclosure are all in the PR body"
+      ],
+      "recordedAt": "2026-07-05"
+    },
+    {
+      "id": "a2a-nexus-da2-dw3-lbroker6-20260705",
+      "window": {
+        "from": "2026-07-05",
+        "to": "2026-07-05"
+      },
+      "scope": "DA2 #1294 dialectic contract hardening (#1329) + DW3 #1330 worker review-validation emission (#1331, operator deploy + live canary) + #1289 L-broker-6 worker read helpers (#1332)",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 1,
+        "substantiveLaneCount": 4,
+        "dispatchedLaneCount": 7
+      },
+      "failureBreakdown": {
+        "environment": 3,
+        "acceptance_misconfigured": 1
+      },
+      "evidence": [
+        "finalizer independent verification on origin/main e68aaf7: broker suite 3708/3708 pass across all three merges; DA2 audit — dialectic_roles_not_independent fail-closed at contract extraction covering thesis/antithesis and thesis/synth overlap via agentId+nodeId alias sets, confidence consumed per the spec's preferred option (read-model min/spread/lowConfidence/waitRecommended at the 0.5 threshold, summary line, synthesis WAIT guidance) — the grep-zero-consumers finding from the #1292 review is resolved",
+        "DW3 closed the loop the spec demanded: RED failing-test log in the PR body, fail-closed no-verdict path, contract round-trip through validateReviewEvidence, and the blocking live canary honored after an operator deploy (broker /health.build.revision at the DW3 merge commit; review.required task succeeded end-to-end with an emitted kind=review/verdict=pass validation from a distinct reviewer node) — the first review.required task ever to close without fail-closing, resolving the two-occurrence workaround pattern",
+        "evidence-gate deviation 1: DA2 (#1329) is a contract change whose PR body carries GREEN verification only — no pre-change RED log at review time (the new dialectic tests would have failed pre-change but the log is absent); DW3 and the refactor lane were compliant, so the blocking-check narrative applies to one PR",
+        "failure classification — environment 3: handler_exit_nonzero lanes in the L-broker-6 rounds (two in r1, one repeat in r2; the repeat lane was excluded rather than retried a third time); acceptance_misconfigured 1: the DW3 r1–r3 dispatch attempts failed preflight because the manifest carried GitHub read-only-validation fields with taskOrigin=local — the fail-closed preflight caught it before any lane ran, r4 dispatched correctly",
+        "dialectic health counters cover L-broker-6 only (dispatched 7 / substantive 4, matching the PR's own effective-readback arithmetic): the DA2 rounds predate the per-lane readback requirement (exempt) and the DW3 r4 round reported worker list + 5/5 succeeded without per-lane substance despite the requirement being in its base — first PR after the rule fully complied (#1332, per-lane substance including the truncation-blocked partial verdict), one did not (#1331)",
+        "finalizer self-report: the per-lane readback doc example the finalizer wrote used a concrete worker pseudonym; the public-readiness scan flagged it and the DW3 PR fixed the example to worker-a — the redaction slip was the finalizer's, recorded here under the same disclosure standard applied to worker lanes",
+        "operational: the recommended absorb-then-canary redeploy happened at the DW3 merge revision with post-deploy smokes PASS — production is current through DW3, with only L-broker-6 (merged after) pending the next deploy window; broker.ts 3075→3046, store.ts 2880 remains, #1289 correctly open"
+      ],
+      "recordedAt": "2026-07-05"
+    },
+    {
+      "id": "a2a-nexus-da1-lbroker7-20260705",
+      "window": {
+        "from": "2026-07-05",
+        "to": "2026-07-05"
+      },
+      "scope": "DA1 #1293 dialectic substance warnings (#1334) + #1289 L-broker-7 capability profile helpers (#1335) — two-team design rounds per lane",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 1,
+        "substantiveLaneCount": 11,
+        "dispatchedLaneCount": 20
+      },
+      "failureBreakdown": {
+        "environment": 9
+      },
+      "evidence": [
+        "finalizer independent verification on origin/main 560ccd8: broker suite 3712/3712 pass; DA1 audit — all four deterministic checks match the #1293 spec (contradiction cross-reference via token overlap or explicit thesis-part reference incl. Korean terms, independent evidenceRef, non-trivial failureModes, rebuttal concededRisks/residualRisks), warn-default with opt-in enforce via domainContext.decisionDialecticSubstanceGate throwing antithesis_not_substantive/rebuttal_not_substantive, warnings projected to contract and read-model, prompt-spec aligned; L-broker-7 is a clean parameter-injected pure move (broker.ts 3046→3043)",
+        "evidence-gate deviation 1: DA1 (#1334) is a contract change whose PR body again carries GREEN only — no pre-change RED log; second consecutive contract-lane deviation (DA2 #1329 was the first) after the long compliant streak. Per the #1236 precedent (two consecutive retro-fills escalated the check to blocking), the finalizer is repeating the escalation: contract-lane PRs must show the new tests failing on the base tree, and the next deviation should block the verdict rather than be recorded",
+        "two non-blocking DA1 notes: enforce mode throws before appendSubstanceWarnings so a rejected patch carries no per-code detail (operators must re-run in warn to see which check failed — worth a follow-up line when enforce promotion is considered); the #1335 body's full-suite count (3708) was run against a pre-DA1 checkout while its base already carried 3712 — the tip is green so no defect, but suite counts in PR bodies should be from the PR's own base",
+        "failure classification environment: 9 — handler_exit_nonzero across all four design rounds (DA1 T1 2 + T2 1; L-broker-7 T1 4 + T2 2), a 45% infra-failure rate in the worst round. The trend flagged in the L-broker-6 verdict has fully materialized: the finalizer's stated criterion for a dedicated environment-diagnosis pass (same failure class recurring next round) is met — recommended before the next dispatch wave rather than more retry rounds",
+        "dialectic health counters: dispatched 20 / substantive 11 (DA1 7/10, L-broker-7 4/10) — classifiable from per-team counts plus failure classes; per-lane substance lines are still missing from both PR bodies (partial readback compliance: better than count-only, short of the documented rule), noted with the reminder that #1332 remains the compliance model",
+        "substance consensus recorded by the lanes themselves: the prior append.antithesis checked only role/order/duplicate — the DA1 rounds independently confirmed the gap the #1292 track review identified, and the deterministic-check approach shipped without an LLM judge"
+      ],
+      "recordedAt": "2026-07-05"
+    },
+    {
+      "id": "a2a-nexus-env1-diagnosis-20260705",
+      "window": {
+        "from": "2026-07-05",
+        "to": "2026-07-05"
+      },
+      "scope": "ENV1 #1337 handler_exit_nonzero diagnosis (skill-export analysis + operator hash/readback pulls + induced canaries) + #1338 handler exit diagnostics promotion",
+      "metrics": {
+        "carryOverCount": 1,
+        "falseFindingCount": 1,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 1,
+        "substantiveLaneCount": 8,
+        "dispatchedLaneCount": 10
+      },
+      "failureBreakdown": {
+        "environment": 2
+      },
+      "evidence": [
+        "root-cause classes established from 75 failed-task readbacks across both brokers: openclaw_analysis_failed 32 (model-bridge invalid output, the historic dominant class), source_projection_blocked 19 (dispatch-side source-bundle sizing — consistent with the spike arriving with payload-heavy design rounds), no_stdout 24 (pre-#1338 instrumentation gap, retroactively unclassifiable); the spike is payload/model-side, not VPS infrastructure",
+        "false finding 1 (finalizer's own): the document-derived fleet-wide artifact-drift framing was overstated — operator hash parity showed 7/7 VPS persistent workers main-aligned including the worst-casualty team-1 lanes; the drift finding survives only as a 3-worker residue (two mobile, one source-only)",
+        "carry-over 1: the 3-worker artifact-drift trio needs a separate sync (operator-executed) — recorded as the explicit follow-up alongside ENV1-e (remediation + confirmation round), which stays open on #1337",
+        "ENV1-d delivered as #1338: handler stdout JSON errors now promote to details.stage/excerpt with a bounded 500-char excerpt and preserved nestedError, live-verified by three induced canaries whose nested class (source_projection_blocked) surfaced end-to-end; finalizer independent verification on 7e0c5cd: broker suite 3713/3713",
+        "evidence-gate deviation 1 (third consecutive contract lane, first under the blocking rule): #1338's PR body carries diagnostic-round consensus but no pre-change failing-test log; the finalizer retro-filled the RED independently (base 560ccd8 + new worker tests: 43 pass / 2 fail exactly on the two new tests; merged tip 3713/3713) — verdict unblocked by retro-fill, and the structural remedy ships in this PR: the pull-request template gains a blocking RED-evidence section and a per-lane readback checklist item",
+        "diagnostic-round health: dispatched 10 / substantive 8 (consensus recorded; 2 repeated handler_exit_nonzero classified environment) — the diagnosis round itself exhibited the failure it was diagnosing, which is why the induced-canary path was the right confirmation vehicle",
+        "one non-blocking #1338 note: details.stdout passes through unbounded at worker-error creation (excerpt is bounded, full stdout is not) — recommend bounding or relying on broker-side normalize before large-payload rounds resume"
+      ],
+      "recordedAt": "2026-07-05"
+    },
+    {
+      "id": "a2a-nexus-env1-confirmation-20260705",
+      "window": {
+        "from": "2026-07-05",
+        "to": "2026-07-05"
+      },
+      "scope": "ENV1 #1337 live reflection + induced/healthy confirmation rounds (operator-executed) — broker at the #1338 revision, VPS worker artifact sync, no new source commits",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0,
+        "substantiveLaneCount": 4,
+        "dispatchedLaneCount": 4
+      },
+      "evidence": [
+        "live reflection verified by operator readback: broker health at build.revision=7e0c5cd (#1338), VPS worker artifacts synced across both teams with the rollout guard reporting all 10 checks passed, worker services restarted only — the exact remediation the fleet skill prescribes for handler-touching merges",
+        "induced canary proved the #1338 promotion end-to-end: three intentionally undersized-source lanes surfaced top-level error.details.stage=projection with a bounded excerpt and preserved nestedError.code=source_projection_blocked; one lane succeeded despite the induced shape (non-blocking for the readback-normalization check, noted)",
+        "healthy confirmation round: 4/4 succeeded across both teams with handler_exit_nonzero 0/4 — the ENV1-e baseline criterion (<=1/wave) met for healthy payloads on synced artifacts; the two class remediations (sourceProjectionPolicy on heavy design bundles, model-bridge retry discipline) remain unexercised and stay on the #1337 residual checklist with the 3-worker drift sync",
+        "timeline refinement of the prior entry's self-charged false finding: the VPS artifact sync happened at live-reflection time, before the parity hashes were pulled — so the finalizer's drift claim was stale at utterance but accurate for the spike window (the DA1/L-broker-7 waves ran on pre-sync artifacts); the drift's causal share of the spike is retroactively unknowable because the no_stdout class predates #1338 instrumentation — the falseFindingCount stands, with this context recorded",
+        "process note: #1337 was closed at confirmation and reopened with a four-item ENV1-e residual checklist after the finalizer verdict asked for the remediation phase to stay visible — the close/reopen round-trip cost nothing and the checklist now matches the class-based prescriptions exactly"
+      ],
+      "recordedAt": "2026-07-05"
+    },
+    {
+      "id": "a2a-nexus-da3-env1e-20260705",
+      "window": {
+        "from": "2026-07-05",
+        "to": "2026-07-05"
+      },
+      "scope": "DA3 #1295 dialectic hygiene gates (#1340) + the sourceProjectionPolicy design round doubling as the ENV1-e projection-class confirmation — the #1292 dialectic track's final lane",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "failureBreakdown": {
+        "environment": 1
+      },
+      "evidence": [
+        "finalizer independent verification on origin/main 417c3cc: new-gate tests pass, check-dialectic-hygiene reports skip-with-reason when no snapshot is supplied (fail-open avoided by explicit reason), the script is audited read-only (no state mutation — EXPIRED transitions stay finalizer-owned), the decision-quality ledger validates with its seed entry showing verdict-vs-outcome tracking live (outcomeMatchedVerdict pending), tiering/manifest coverage green, root release gate green except the known sandbox external-secrets scanner absence (operator-local scan passed)",
+        "the RED-deviation streak broke on the template's first use: #1340 carries a RED section (ERR_MODULE_NOT_FOUND absence proofs for both new gates — the standard new-gate RED), full GREEN battery, round ids, and the ENV1-e rate check in the body; evidenceGateDeviationCount returns to 0 after three consecutive contract-lane deviations",
+        "failure classification environment: 1 — the ENV1-e projection-class confirmation was achieved by the same round: sourceProjectionPolicy applied to the design-round manifest, handler_exit_nonzero 1/10 (<=1/wave criterion met on a real workload, not just healthy canaries), and the single environment failure carried top-level stage/excerpt with nested openclaw_analysis_failed — the readback attribution ENV1 was built to provide, pointing at the one remediation still open (model-bridge retry discipline) alongside the 3-worker sync",
+        "dialectic health counters omitted under the established conservative rule: the PR reports succeeded counts and a specific five-point substantive convergence but does not enumerate per-lane substance; the new template checklist item is expected to close this gap structurally",
+        "operational hygiene beyond spec: the root script-budget ceiling (100/100) was respected by registering gates directly in the release-gate manifest instead of adding root aliases, an untracked local .env backup blocking the secret scan was moved outside the worktree without printing or committing content, and the pitfall was written back into the fleet skill — the learning loop closing in the same wave",
+        "track milestone: with DA3 merged, all six #1292 lanes (DA1-DA3, DW1-DW3) are complete — the dialectic track opened 2026-07-04 closes with every original review finding (substance validation, role independence, confidence consumption, stall sweep, outcome ledger, health measurement, designated antithesis, review-contract satisfiability) resolved and verified"
+      ],
+      "recordedAt": "2026-07-05"
+    },
+    {
+      "id": "a2a-nexus-r4-lbroker8-20260705",
+      "window": {
+        "from": "2026-07-05",
+        "to": "2026-07-05"
+      },
+      "scope": "R4 #1289 L-broker-8 exchange helper extraction (#1342) after A2A Team1+Team2 sourceProjectionPolicy design wave",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0,
+        "substantiveLaneCount": 7,
+        "dispatchedLaneCount": 10
+      },
+      "failureBreakdown": {
+        "environment": 1,
+        "acceptance_misconfigured": 1
+      },
+      "evidence": [
+        "A2A sourceProjectionPolicy design rounds a2a-nexus-1289-r4-lbroker8-sourcepolicy-20260705-{team1,team2}-r1 created 10/10 lanes and completed 9/10 succeeded; one Team2 lane failed with handler_exit_nonzero and nested openclaw_analysis_failed, with top-level stage/excerpt present, so the environment bucket counts 1.",
+        "Substantive convergence counted 7/10 lanes: exchange cluster was the narrow/safe majority recommendation across three lanes, proposal-write had two substantive but higher-risk recommendations, and smaller alternate seams were proposed by two lanes. One lane returned sourceProjection.quality=insufficient / required_below_min_bytes and is counted as acceptance_misconfigured rather than substantive.",
+        "Implementation PR #1342 selected the exchange cluster to avoid proposal-write state-transition/audit/persist risk. It moved exchange start/list-message/add-message logic into broker-exchange.ts while keeping public InMemoryA2ABroker methods as delegators and leaving private exchange-task decision helpers in broker.ts for a later slice.",
+        "Verification: baseline broker build + targeted exchange/runtime tests passed before move; after move build passed, node --check broker.js and broker-exchange.js passed, targeted exchange/runtime tests passed 61/61, full broker suite passed 3713/3713, root npm run check passed, GitHub CI/CodeQL green. Line count moved broker.ts 3043 -> 2972, with store.ts still 2880 and issue #1289 remaining open.",
+        "Boundary preserved: no live broker/Gateway restart, provider send/canary, DB replay/prune/migration, ACK, worker sync/restart, release/tag/package publication, GitHub settings mutation, or raw secret recording."
+      ],
+      "recordedAt": "2026-07-05"
+    },
+    {
+      "id": "a2a-nexus-dependabot-train-20260705",
+      "window": {
+        "from": "2026-07-05",
+        "to": "2026-07-05"
+      },
+      "scope": "Dependabot train closeout after A2A Team1+Team2 source-only review (#1308/#1309/#1310)",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 1,
+        "evidenceGateDeviationCount": 0,
+        "substantiveLaneCount": 6,
+        "dispatchedLaneCount": 10
+      },
+      "failureBreakdown": {
+        "environment": 2,
+        "acceptance_misconfigured": 1
+      },
+      "evidence": [
+        "A2A compact source-only review round a2a-nexus-dependabot-train-20260705 created 10/10 lanes and completed 7/10 succeeded; two adapter handler failures were classified as environment and one analysis acceptance wrapper failure as acceptance_misconfigured. Earlier oversized-source attempts failed projection/readiness before r4 and were retried with a 12KB compact bundle.",
+        "Substantive convergence counted 6/10 lanes: PR #1308 and #1309 were merge-safe after fresh branch update/local checks/CI; PR #1310 was block/defer because the TypeScript/@types-node major bump already failed promoted TCK, layout, broker, contracts, promotion-capstone, and check jobs.",
+        "Implementation outcome: PR #1344 first repaired a public-readiness regression in the previous scorecard entry; PR #1308 then merged the picomatch patch update after npm ci, npm run check, and fresh CI; PR #1309 then merged the SHA-pinned GitHub Actions update after workflow permission/action-pinning checks, npm run check, and fresh CI; PR #1310 was commented and closed as deferred major-toolchain work.",
+        "Verification: final main after the train passed npm ci --include=dev and npm run check; live GitHub open PR list for jinwon-int/a2a-nexus returned an empty array.",
+        "Boundary preserved: no live broker/Gateway restart, provider send/canary, DB replay/prune/migration, ACK, worker sync/restart, release/tag/package publication, GitHub settings mutation, or raw secret recording."
+      ],
+      "recordedAt": "2026-07-05"
+    },
+    {
+      "id": "a2a-nexus-m1-ledger-20260705",
+      "window": {
+        "from": "2026-07-05",
+        "to": "2026-07-05"
+      },
+      "scope": "#1299 M1 lane reliability ledger (#1358) + two-team design round (finalizer consensus BLOCKED — classifier self-interference defect discovered, FG1 #1359)",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 1,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 1,
+        "substantiveLaneCount": 7,
+        "dispatchedLaneCount": 10
+      },
+      "failureBreakdown": {
+        "environment": 1,
+        "other": 1
+      },
+      "evidence": [
+        "finalizer independent verification on origin/main 276d34e: M1 ledger gates pass (schema/PII/invariant checks, aggregate CLI), EVIDENCE_CLASSES exported from the finalizer gate as the single taxonomy source per spec, operators.md flow documented, tiering/coverage green — the M1 deliverable itself is spec-conformant and report-only as designed",
+        "false finding 1 (ops tooling — the finalizer gate itself): the classifier at a2ad-finalizer-gate.mjs:247 ORs a full-body regex onto the structured analysisStatus check, so four lanes across both teams that discussed evidence-class names (unavoidable when designing the class ledger) were misclassified provider_or_model_failure and excluded from quorum, flipping both team finalizers to BLOCKED; the finalizer code-confirmed and reproduced the false positive (taxonomy-mention fixture classifies as failure, healthy text does not) — substantive counters record the corrected 7/10 confirmed by the FG1 #1359 preserved-readback reclassification (nominal 3/10 at evaluation time), counted as one incident per the cron-scanner precedent",
+        "the first ledger entry is seeded with the misclassified round — FG1-c defines the append-only correction rule (correctedBy/supersedes) so the reliability ledger's opening data gets fixed auditably rather than edited in place",
+        "failure classification — environment 1: one lane failed handler_exit_nonzero with nested openclaw_analysis_failed and a no-stdin warning (the exact model-bridge class that remains open as ENV1 #1337 residual item 1 — this occurrence is its latest data point); other 1: one lane failed its acceptance gate (npm run check exit 1) with no substantive evidence and no retained failure log — root cause undiagnosed, narrower classification impossible until the worker-host log is pulled, reclassify when it is",
+        "one lane succeeded readiness-only (source/no-live checks without task-specific findings) — the FG1-d dispatch-prompt rider requires at least one task-specific finding going forward",
+        "evidence-gate deviation 1 (second post-template occurrence): #1358 carries GREEN validation but no RED section; the finalizer retro-filled it (both new test files fail ERR_MODULE_NOT_FOUND on base 8dcbb45 — the standard new-gate absence RED); also noted: the PR was authored and merged by the same account with the blocked design round disclosed honestly as diagnostic-only evidence — acceptable for a report-only lane, not a precedent for contract-hardening lanes",
+        "process judgment: proceeding to implement despite BLOCKED formal consensus was defensible here (3 substantive lanes converged on the shape, the deliverable is report-only, and the blockage itself was caused by the classifier defect the round uncovered) — the operator's own triage of the seven problem lanes matched the finalizer's independent verification on all counts"
+      ],
+      "recordedAt": "2026-07-05"
+    },
+    {
+      "id": "a2a-nexus-fg1-classifier-20260705",
+      "window": {
+        "from": "2026-07-05",
+        "to": "2026-07-05"
+      },
+      "scope": "FG1 #1359 finalizer classifier self-interference fix (#1361) — structured-signal-only classification, taxonomy-mention immunity, preserved-readback reclassification, append-only ledger correction",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "evidence": [
+        "finalizer independent verification on origin/main 10c8f76: gate + ledger tests 42/42 pass, the ledger gate now reports the corrected effective view (substantive 7/10, provider_or_model_failure 4→0), and the taxonomy-mention immunity behavior is pinned by the new test suite — the exact false positive the finalizer reproduced pre-fix is now a regression test",
+        "spec-exceeding depth credited: while narrowing the provider/model path the implementation discovered the adjacent wrapper_only class had the same full-body-scan defect and narrowed it in the same PR, then published a per-class regex/signal audit across the whole taxonomy (source_projection_* already structurally gated; analysis_bridge_invalid_json flagged for a later narrow audit if meta-rounds start quoting exact error phrases) — the FG1-a-4 sweep executed, not just checked off",
+        "reclassification honesty: the preserved-readback rerun corrected the M1 round to 7/10 substantive via an auditable supersedes/correctedBy entry (original retained), and the PR reports that one team's verdict remains BLOCKED under current finalizer rules rather than forcing finality — the correction fixed the data without bending the rules",
+        "evidence-gate compliance: RED section present (the immunity test failing BLOCKED on the previous classifier) — the deviation streak resets after one occurrence this time, and the PR body also carries the FG1-d prompt rider and the no-re-dispatch boundary (reclassification from preserved readback only, zero model cost)",
+        "meta note for the trend line: this incident closes the loop the track was designed for — the reliability ledger's very first entry was contaminated by the classifier that feeds it, the contamination was caught within one round by comparing operator triage against finalizer code inspection, and the correction landed with immunity tests within hours; the same defect would previously have silently depressed every future meta-level round's substantive counts"
+      ],
+      "recordedAt": "2026-07-05"
+    },
+    {
+      "id": "a2a-nexus-h1-wave1-20260706",
+      "window": {
+        "from": "2026-07-06",
+        "to": "2026-07-06"
+      },
+      "scope": "#1353 Wave 1: H1 #1347 implementation-pipeline docs/skill contract (#1362) + 3-worker artifact sync residual (#1337)",
+      "metrics": {
+        "carryOverCount": 1,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0,
+        "substantiveLaneCount": 8,
+        "dispatchedLaneCount": 10
+      },
+      "failureBreakdown": {
+        "environment": 1,
+        "acceptance_misconfigured": 1
+      },
+      "evidence": [
+        "PR #1362 merged as 9426661a7cfed3c9c8ccbe688e25d32c6daef7a9, adding docs/implementation-pipeline.md with the H1 explorer->implementer->verifier contract, Medium+ trigger criteria, role/tier rules, verifier-vs-A2A-review boundary, first-application gate, and no-live/no-mutation safety boundaries.",
+        "Operator skill a2a-closeout-ops was updated outside the repo with references/a2a-nexus-h1-implementation-pipeline-20260706.md and a skill-index link, satisfying the H1-c skill-reflection requirement while keeping repo changes docs-only.",
+        "A2A Wave 1 readback: Team1 round a2a-nexus-1353-wave1-h1-sync-20260706-team1-r1 created 5/5 lanes; Team2 broker-of-record round a2a-nexus-1353-wave1-h1-sync-20260706-team2-r2 created 5/5 lanes. Substantive counters are 8/10: successful lanes converged that verifier PASS is a process checkpoint, not A2AD quorum evidence, and that GREEN-3 belongs to the next Medium+ implementation PR.",
+        "Failure classification environment 1: one Team2 lane failed handler_exit_nonzero with nested openclaw_analysis_failed. Failure classification acceptance_misconfigured 1: one Team1 mobile lane failed its acceptance command on a source-only analysis task and produced no substantive H1 output.",
+        "RED/GREEN evidence: pre-branch RED showed docs/implementation-pipeline.md absent and no existing verifier PASS/explorer note/implementation-pipeline records in .github, docs, or packages/broker/docs; GREEN ran git diff --check, npm run check:markdown-links, and npm run check before PR approval/merge.",
+        "3-worker sync residual was closed after #1362: the two mobile/reference workers and one persistent worker named by the ENV1 checklist were aligned to 9426661a7cfed3c9c8ccbe688e25d32c6daef7a9; the mobile/native checks and Team2 supervisor checks passed, and the persistent worker service was active with worker/runner deploy markers at the target SHA.",
+        "Carry-over 1: H1's practical first-application gate remains intentionally open for the next Medium+ implementation PR (planned N2 #1352 under #1353), which must include an explorer summary and verifier PASS/fix-resolution line in the PR body before #1347 closes."
+      ],
+      "recordedAt": "2026-07-06"
+    },
+    {
+      "id": "a2a-nexus-wave2-n2-h1-h3-env1a-20260706",
+      "window": {
+        "from": "2026-07-06",
+        "to": "2026-07-06"
+      },
+      "scope": "#1353 Wave 2: N2 #1352 GET /stats/tasks as the first H1 implementation-pipeline application, H3 #1349 first implementation measurement record, and ENV1-a manual-table vs API one-call comparison",
+      "implementationMode": "h1-pipeline",
+      "implementationDurationBand": "1-4h",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0,
+        "substantiveLaneCount": 8,
+        "dispatchedLaneCount": 10
+      },
+      "failureBreakdown": {
+        "environment": 2
+      },
+      "evidence": [
+        "H1 first application: N2 was implemented through the documented explorer -> implementer -> verifier flow. Explorer lanes converged on a new pure aggregateTaskStats seam, a dedicated /stats/tasks HTTP module, existing read-path edge-secret authentication, minimal server.ts wiring, a 7-day maximum window, and anonymous count-only axes; verifier pre-pass called out the same seams and required the PR body to carry explorer and verifier lines before #1347 closes.",
+        "N2 implementation evidence: GET /stats/tasks is read-only and count-only. It returns total, byStatus, byErrorCode, byNestedClass, byStage, byWorkerClass, and byRound.top without task payloads, excerpts, worker names, or raw logs; invalid windows and windows over 7 days fail closed with 400; unauthenticated calls reject like the existing read path.",
+        "RED/GREEN evidence: the new N2 tests were first observed failing with missing task-stats modules, then passed after implementation; GREEN runs include npx tsx --test packages/broker/src/core/task-stats.test.ts packages/broker/src/server-task-stats.test.ts, node --test scripts/check-round-quality-scorecard.test.mjs, npm --workspace packages/broker run build, node --test dist/core/task-stats.test.js dist/server-task-stats.test.js, and npm run check.",
+        "H3 first record: this scorecard entry is the first implementation measurement record with implementationMode=h1-pipeline and implementationDurationBand=1-4h. The scorecard gate now fails closed for unknown implementationMode or implementationDurationBand values and requires them as a pair, while existing entries remain valid without backfill.",
+        "ENV1-a comparison: the 75-row manual failed-task table was replayed into a local broker and compared against one authenticated GET /stats/tasks call. Manual and API matched exactly: total 75; byStatus failed 75; byErrorCode handler_exit_nonzero 51, acceptance_failed 19, acceptance_malformed 5; byNestedClass source_projection_blocked 19, openclaw_analysis_failed 32, no_stdout 24; byStage projection 3; byWorkerClass source-only 75.",
+        "A2A Wave 2 readback: Team1 and Team2 broker-of-record rounds dispatched 10/10 lanes with 8 substantive outputs. Successful lanes identified the same route/core/scorecard seams and the H1 PR-body requirement; two failed lanes were environment-class handler exits (model-bridge stdin/native-binary provisioning), not implementation defects.",
+        "Safety boundary: source-only implementation and verification; no production deploy, broker/Gateway/worker restart, provider send, DB/outbox/ACK/replay/prune/migration, release, settings mutation, force-push, or raw sensitive-value recording."
+      ],
+      "recordedAt": "2026-07-06"
+    },
+    {
+      "id": "a2a-nexus-wave3-n1-env1-20260706",
+      "window": {
+        "from": "2026-07-06",
+        "to": "2026-07-06"
+      },
+      "scope": "#1353 Wave 3: N1 #1351 class-aware terminal retry policy plus ENV1 #1337 model-bridge retry discipline after #1367 pre-merge",
+      "implementationMode": "h1-pipeline",
+      "implementationDurationBand": "1-4h",
+      "metrics": {
+        "carryOverCount": 2,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0,
+        "substantiveLaneCount": 8,
+        "dispatchedLaneCount": 10
+      },
+      "failureBreakdown": {
+        "environment": 2
+      },
+      "evidence": [
+        "Precondition evidence: PR #1367 was merged first so the Wave 3 implementation branch started from the CI fix SHA 3f29e7e4e05aae535d588fef0ad3a4f13d45b575 rather than carrying a known red test forward.",
+        "N1 implementation evidence: terminal failed tasks now use an explicit payload.retryPolicy allowlist for environment, worker_lost, and timeout retry classes; deterministic source_projection_blocked, acceptance_*, spec_underspecified, and retry_policy_malformed classes are hard-denied even if policy text attempts to include them.",
+        "N1 safety evidence: malformed retry policies fail closed at the readiness gate with retry_policy_malformed; retry budget is shared with stale requeue accounting through requeueCount; failed roots record retriedBy while queued retry children record retryOfTaskId, attempt, retryClass, retryAttempt, and optional retryNotBeforeAt; audit evidence is task.retry_scheduled and remains count-only/redacted.",
+        "ENV1 implementation evidence: the analysis bridge now carries strictJsonInstruction into the model prompt, advertises the payload-file path, limits inline payload excerpts, and records strictJsonInstructionApplied, promptPayloadLimit, and bridgeInputMode=payload_file in result output so model-bridge retry discipline is inspectable without dumping source bundles into prompts.",
+        "RED/GREEN evidence: new tests first failed on the absence of class-aware terminal retry/readiness policy behavior, then passed after implementation. GREEN runs include npx tsx --test packages/broker/src/core/lifecycle.test.ts packages/broker/src/task-readiness.test.ts, package-local npx tsx --test src/openclaw-handler-artifact.test.ts with edge-secret env cleared, npm --workspace packages/broker run build, and npm run check.",
+        "A2A Wave 3 readback: Team1 and Team2 broker-of-record rounds dispatched 10 lanes with 8 succeeded/substantive outputs. Successful lanes converged on opt-in class-aware retries, hard-deny deterministic failures, shared retry budgets, and bounded model-bridge prompts; two failed lanes were environment-class handler_exit_nonzero model-bridge failures, preserving ENV1 evidence without counting them as implementation defects.",
+        "Safety boundary and carry-over: source-only implementation and verification; no production deploy, broker/Gateway/worker restart, provider send, DB/outbox/ACK/replay/prune/migration, release, settings mutation, force-push, or raw sensitive-value recording. Carry-over 2 remains for issue-close gates that require an operator-approved live canary/rollout readback: #1351 retry behavior in a deployed broker and #1337 handler_exit_nonzero rate confirmation after deployment."
+      ],
+      "recordedAt": "2026-07-06"
+    },
+    {
+      "id": "a2a-nexus-wave2-finalizer-audit-20260706",
+      "window": {
+        "from": "2026-07-06",
+        "to": "2026-07-06"
+      },
+      "scope": "#1353 Wave 2 finalizer independent verification of N2 #1352 / H1 #1347 first-application / H3 #1349 first record (#1364) — feature PASS, one shipped-defect carry-over found post-merge and resolved same-session by #1367",
+      "metrics": {
+        "carryOverCount": 1,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "failureBreakdown": {
+        "implementation_defect": 1
+      },
+      "evidence": [
+        "N2 feature verdict PASS on origin/main 131d28f: /stats/tasks is behind the shared edge-secret auth gate (server.ts:860 precedes the route at 1295; only /livez and the agent-card are public), count-only, and byWorkerClass emits anonymous classes only (source-only/mobile/vps/unclassified via workerClassForStatsTask) with no worker names, payloads, excerpts, or raw logs; invalid/inverted/over-7-day windows fail closed; the ENV1-a 75-row manual table reproduced exactly through one authenticated call",
+        "H1 #1347 first application confirmed (PR #1364 body carries a real explorer summary + verifier line + RED/GREEN + the ENV1-a table), and H3 #1349 first record confirmed (implementationMode/implementationDurationBand gate fails closed on unknown values and requires them as a pair); full-scorecard identifier scan returned zero worker names",
+        "carry-over 1 / implementation_defect 1 (shipped defect found post-merge, now resolved): packages/broker/src/server-task-stats.test.ts hardcoded an absolute query window while its tasks receive real-now completedAt from completeTask/failTask and aggregateTaskStats windows on that terminal timestamp, so it passed only while wall-clock was before 2026-07-06T00:00Z and reddened CI after. Finalizer reproduced it at 00:22Z (suite 3716/3717); filed #1365, fixed directly per operator direction in #1367 (window anchored to Date.now(), merged as 3f29e7e before Wave 3 branched). The merged 33rd entry's merge-time 'all green' was timing-luck, not a false claim, so this is a carry-over not a falseFinding",
+        "process note: the fix was the finalizer's own direct PR (non-A2A path) per the operator's 'A2A for track work, direct PRs for the rest' direction — verified robust on Wave 3 main (Date.now()-anchored window present, the formerly-flaky test now passes wall-clock-independently in a 3722/3722 suite)"
+      ],
+      "recordedAt": "2026-07-06"
+    },
+    {
+      "id": "a2a-nexus-wave3-finalizer-audit-20260706",
+      "window": {
+        "from": "2026-07-06",
+        "to": "2026-07-06"
+      },
+      "scope": "#1353 Wave 3 finalizer independent verification of N1 #1351 class-aware retry + ENV1 #1337 model-bridge discipline (#1368) — both PASS, both correctly kept open on operator-approved live-canary gates",
+      "metrics": {
+        "carryOverCount": 2,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0
+      },
+      "evidence": [
+        "finalizer independent verification on origin/main 1584bd7: broker suite 3722/3722 pass. N1 retry policy audited against the #1351 spec — RETRY_HARD_DENY_CODES covers acceptance_*/review_*/source_projection_blocked/spec_underspecified/retry_policy_malformed (deterministic failures cannot be retried even if retryOn lists them), ALLOWED_RETRY_CLASSES is environment/worker_lost/timeout only, and the wiring is real: broker.ts fail path calls planClassAwareTaskRetry, sets task.retriedBy, creates the retry child with retryOfTaskId/attempt/requeueCount, and emits task.retry_scheduled",
+        "the anti-infinite-loop invariant holds as specced: nextRequeueCount = currentRequeueCount + 1 and the plan short-circuits with shared_requeue_budget_exhausted when currentRequeueCount >= maxRequeueAttempts, so the class-aware retry path and the stale reaper share one budget rather than compounding; malformed retryPolicy fails closed at the readiness gate with retry_policy_malformed (create-time, #1281 pattern), not just at fail time",
+        "ENV1 #1337 model-bridge discipline confirmed: the analysis bridge carries strictJsonInstruction into the prompt, advertises A2A_ANALYSIS_PAYLOAD_FILE and sends only a bounded excerpt inline (promptPayloadLimit 8000 under strict, capped) — the exact E2BIG/argv-size mitigation from the fleet skill — with strictJsonInstructionApplied/promptPayloadLimit/bridgeInputMode=payload_file telemetry for inspectability",
+        "carry-over 2 correctly tracked, not defects: #1351 and #1337 both auto-close-then-reopen was the right call — their close gates require an operator-approved deployed-broker live canary (retry behavior in a deployed broker; handler_exit_nonzero rate confirmation post-deploy) that a source-only merge cannot satisfy; the operator's immediate reopen of #1351 matched its issue-body live-canary gate",
+        "trend note resolved-in-motion: the model-bridge openclaw_analysis_failed class that recurred four consecutive rounds is exactly what this wave's ENV1 discipline targets — the two failed Wave 3 lanes were that same class, now preserved as environment evidence rather than counted as implementation defects; the deployed-broker confirmation is the remaining proof that the discipline lowers the rate"
+      ],
+      "recordedAt": "2026-07-06"
+    },
+    {
+      "id": "a2a-nexus-wave3-live-canary-n1-env1-20260706",
+      "window": {
+        "from": "2026-07-06",
+        "to": "2026-07-06"
+      },
+      "scope": "#1351/#1337 deployed-broker live canary after #1368 source implementation and #1366 scorecard audit merge, on two deployed brokers at 840a9bc80523e5f5200f3c2fd1b1c10a1ec2e4ba",
+      "implementationMode": "h1-pipeline",
+      "implementationDurationBand": "<1h",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0,
+        "substantiveLaneCount": 4,
+        "dispatchedLaneCount": 4
+      },
+      "failureBreakdown": {
+        "environment": 2
+      },
+      "evidence": [
+        "Pre-wave hygiene: PR #1366 was reviewed and merged before the canary so the Wave 2/Wave 3 finalizer audit scorecard entries are ordered on main. Main advanced to 840a9bc80523e5f5200f3c2fd1b1c10a1ec2e4ba.",
+        "Deployment evidence: two deployed broker containers were rebuilt/recreated with Compose project broker, preserved their existing env/secret boundary, and both authenticated /health.build.revision plus Docker image label revision reported 840a9bc80523e5f5200f3c2fd1b1c10a1ec2e4ba; both /livez probes were ok and containers were running healthy.",
+        "N1 canary evidence: on each deployed broker, one synthetic environment-class handler_exit_nonzero root with payload.retryPolicy maxRetries=1/retryOn=environment produced task.retry_scheduled audit evidence, set retriedBy, created a retry child with requeueCount=1, and the retry child was driven to succeeded. This proves failed-root lineage plus automatic retry scheduling in the deployed broker.",
+        "Hard-deny evidence: on each deployed broker, one synthetic source_projection_blocked root failed terminally with no retriedBy and no task.retry_scheduled audit action, proving deterministic hard-deny failures are not retried even under the same retryPolicy.",
+        "ENV1 rate evidence: the live canary intentionally induced exactly one handler_exit_nonzero environment root per broker and both were recovered by automatic retry children, so user-visible retry-disciplined outcome was 2/2 recovered; hard-deny roots were 2/2 not retried. The post-deploy /stats/tasks readback shows the historical seven-day backlog remains, but the canary window itself is within the <=1 handler_exit_nonzero per broker target and no broad dispatch was performed.",
+        "Safety boundary: broker-only deploy/recreate and bounded operator live canary; no Hermes Gateway restart, provider send outside the canary, DB/outbox/ACK/replay/prune/migration, release/tag/package publication, GitHub settings mutation, force-push/history rewrite, or raw sensitive-value recording."
+      ],
+      "recordedAt": "2026-07-06"
+    },
+    {
+      "id": "a2a-nexus-g2-v0c-dogfood-live-provenance-20260706",
+      "window": {
+        "from": "2026-07-06",
+        "to": "2026-07-06"
+      },
+      "scope": "#1382 G2 result-provenance fleet deployment plus #1378/#1381 V0-c dogfood full-fleet live canary on two deployed broker groups and nine worker classes at 137da5527ac0a227bb3b72e1aaede3033ba0f846, independently offline-verified by the external finalizer",
+      "implementationMode": "h1-pipeline",
+      "implementationDurationBand": "1-4h",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0,
+        "substantiveLaneCount": 9,
+        "dispatchedLaneCount": 9
+      },
+      "failureBreakdown": {
+        "environment": 1
+      },
+      "evidence": [
+        "Deployment evidence: two deployed broker groups were rebuilt/recreated at 137da5527ac0a227bb3b72e1aaede3033ba0f846 and nine worker classes were artifact-synced/restarted with per-worker signing keys registered in the broker HTTP-signature registries (9/9 key-registry preflight OK). Identifiers redacted to broker-group/worker-class counts per public-readiness precedent.",
+        "Canary evidence: 9/9 no-op provenance canary tasks succeeded across both broker groups; all nine results carried result.provenance with worker EdDSA signatures (9/9) and broker countersignatures (9/9), including one heterogeneous mobile-class worker result shape.",
+        "Independent offline verification: the external finalizer verified all nine results WITHOUT broker access using scripts/verify-analysis-report.mjs — per-task JCS resultHash recomputation, provenance.claimedAt vs task.claimedAt cross-check, workerKeyId-to-assigned-worker binding, worker signature, and broker countersignature all green (9/9 GREEN). Verification bundle sha256:f35d5f2473f456d315b666e1c0f78e0ef2514196a43cca530792d0051b514779.",
+        "Adversarial non-vacuity: on the same live artifacts, a tampered result field, a cross-task replay, and a wrong-broker-key transplant were each rejected RED by the same verifier, so the 9/9 GREEN is a discriminating verdict rather than a vacuous pass.",
+        "Environment failure narrative (failureBreakdown environment:1): one broker group had an existing agent-card signing key on the host but the live container was not receiving the signing-key env, so its first signed completions failed closed with provenance_invalid (countersigning key not configured). Corrected by injecting the signing-key env and force-recreating only that broker container (a plain restart was insufficient because container env is fixed at create time); the rerun was fully green. The fail-closed complete-path caught a real production misconfiguration exactly as designed.",
+        "Safety boundary: broker container recreate and bounded operator no-op canary only; no gateway restart, provider send outside the canary, DB/outbox/ACK/replay/prune/migration, release/tag/package publication, GitHub settings mutation, force-push/history rewrite, or raw sensitive-value recording; scorecard and wiki narratives carry only anonymized counts and artifact hashes."
+      ],
+      "recordedAt": "2026-07-06"
+    },
+    {
+      "id": "a2a-nexus-1349-h3-wave1-r4-20260706",
+      "window": {
+        "from": "2026-07-06",
+        "to": "2026-07-06"
+      },
+      "scope": "H3 #1349 Wave 1 measurement for #1289 R4 seam extraction — h1-pipeline treatment, store hot-retention planning seam (#1289 remains open)",
+      "implementationMode": "h1-pipeline",
+      "implementationDurationBand": "1-4h",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0,
+        "substantiveLaneCount": 4,
+        "dispatchedLaneCount": 4
+      },
+      "evidence": [
+        "h1-pipeline dispatch round a2a-nexus-1349-h3-wave1-r4-20260706-r4 created 4/4 source-only analysis lanes and read back 4/4 succeeded with classifiable substance; a preflight lesson from r1-r3 is recorded separately in the PR body: deployed broker treats taskOrigin=local sourceBundle lanes as non-readbackable, so r4 omitted taskOrigin and verified queued/readback before worker completion.",
+        "implementation extracted the store hot-retention planning seam into packages/broker/src/core/store-hot-retention-planning.ts as a parameter-injected pure move: planTaskRetentionFromRecords, planAuditRetentionFromRecords, planWorkerRetentionFromRecords, planTerminalOutboxRetentionFromRecords, buildHotEntityHintCoverage, buildRetentionPlan, normalizeAuditRetentionProtection, and isAuditEventProtected moved out of store.ts while store.ts re-exports buildHotEntityHintCoverage for the existing public test/import surface.",
+        "surface-preservation proof: store.ts 2880→2687, new module 213 lines, broker.ts unchanged at 2947; existing imports from ./store.js continue to see buildHotEntityHintCoverage, and the focused clean-env store suites passed 70/70 after the move.",
+        "quality comparison input for #1349: rework/falseFinding/evidenceGateDeviation all remain 0, matching the solo R4 seam quality baseline for this wave; because this is only wave 1 of the preregistered three-wave rule, the scorecard records HOLD for process promotion until two further h1-pipeline waves preserve quality and improve the duration band."
+      ],
+      "recordedAt": "2026-07-06"
+    },
+    {
+      "id": "a2a-nexus-1349-h3-wave2-solo-r4-20260706",
+      "window": {
+        "from": "2026-07-06",
+        "to": "2026-07-06"
+      },
+      "scope": "H3 #1349 Wave 2 solo control for #1289 R4 seam extraction — store hot-select/projection seam, same evidence gates as Wave 1; #1289 remains open",
+      "implementationMode": "solo",
+      "implementationDurationBand": "<1h",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0,
+        "substantiveLaneCount": 1,
+        "dispatchedLaneCount": 1
+      },
+      "evidence": [
+        "solo control: one implementation lane, no h1-pipeline/subagent orchestration; same finalizer/evidence gates as Wave 1, with implementation mode as the variable.",
+        "rounds-to-success: 1; no failed or discarded dispatch/implementation rounds were counted before the successful solo seam extraction, and the duration band covers the whole wave wall-clock per #1391.",
+        "implementation extracted the recommended store hot-select/projection seam into packages/broker/src/core/store-hot-select-projections.ts: normalizeNonNegativeSqliteLimit, normalizeOptionalSqliteLimit, buildHotTableSelect, buildHotTaskListItemSelect, parseHotTaskListItemProjection, parseJsonColumn, optionalStringValue, optionalNumberValue, omitUndefinedProperties, and normalizeRuntimeTaskListLimit moved out of store.ts; broker.ts stayed unchanged.",
+        "surface-preservation proof: broker.ts 2947 unchanged; store.ts 2687→2544; new store-hot-select-projections.ts 169 lines; PURE_MOVE_AUDIT=ok against the pre-branch store.ts function bodies after normalizing only added export prefixes.",
+        "quality comparison input for #1349: rework/falseFinding/evidenceGateDeviation all remain 0, with substantiveLaneCount/dispatchedLaneCount 1/1 for the solo control; this provides the required banded solo anchor for later Wave 3 judgment, not a standalone promotion decision."
+      ],
+      "recordedAt": "2026-07-06"
+    },
+    {
+      "id": "a2a-nexus-1349-h3-wave3-r4-20260706",
+      "window": {
+        "from": "2026-07-06",
+        "to": "2026-07-06"
+      },
+      "scope": "H3 #1349 Wave 3 final h1-pipeline measurement for #1289 R4 seam extraction — store runtime-filters seam; #1289 remains open",
+      "implementationMode": "h1-pipeline",
+      "implementationDurationBand": "<1h",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0,
+        "substantiveLaneCount": 3,
+        "dispatchedLaneCount": 4
+      },
+      "evidence": [
+        "h1-pipeline dispatch round a2a-nexus-1349-h3-wave3-r4-20260706-r1 created 4/4 source-only analysis lanes, verified readbackable while running, and read back 4/4 succeeded; 3/4 lanes carried classifiable substantive seam/finalizer guidance, while one succeeded lane returned an ellipsis-only analysis summary and is conservatively excluded from substantiveLaneCount.",
+        "rounds-to-success: 1; no failed or discarded dispatch/implementation rounds were counted before the successful Wave 3 h1-pipeline seam extraction, and the duration band covers the whole wave wall-clock per #1391.",
+        "implementation extracted the recommended store runtime-filters seam into packages/broker/src/core/store-runtime-filters.ts: taskMatchesRuntimeFilters, workerMatchesRuntimeFilters, and workerProviderCapabilityMatchesRuntimeFilters moved out of store.ts; broker.ts stayed unchanged.",
+        "surface-preservation proof: broker.ts 2947 unchanged; store.ts 2544→2490; new store-runtime-filters.ts 64 lines; PURE_MOVE_AUDIT=ok against origin/main function bodies after normalizing only added export prefixes; focused clean-env store suites passed 70/70 and the full broker suite passed 3738/3738.",
+        "final #1349 comparison input: rework/falseFinding/evidenceGateDeviation all remain 0, so quality stayed equal to the solo control; implementationDurationBand matched the Wave 2 solo control at <1h rather than improving beyond it, so the final process recommendation remains HOLD rather than GO."
+      ],
+      "recordedAt": "2026-07-06"
+    },
+    {
+      "id": "a2a-nexus-1374-k2-executor-wave1-2-20260707",
+      "window": {
+        "from": "2026-07-07",
+        "to": "2026-07-07"
+      },
+      "scope": "K2 executor (#1374): Wave 1 docker-runner egress-allowlist proxy + signed retrieval snapshots (#1397), Wave 2 analysis-lane snapshot feed + result<->source binding (#1399), on the #1378 contract-first binding verifier (#1398); completes the #1378 verifiable analysis report source-grounding path and independently offline-verified by the external finalizer",
+      "implementationMode": "h1-pipeline",
+      "implementationDurationBand": "1-4h",
+      "metrics": {
+        "carryOverCount": 0,
+        "falseFindingCount": 0,
+        "reworkIssueCount": 0,
+        "evidenceGateDeviationCount": 0,
+        "substantiveLaneCount": 2,
+        "dispatchedLaneCount": 4
+      },
+      "evidence": [
+        "Wave 1 (#1397) added packages/docker-runner/src/egress-allowlist-proxy.ts: deny-by-default host allowlist hard-limited to api.github.com/raw.githubusercontent.com, internal-range denial (RFC1918/169.254/loopback/::1/ULA/.internal incl IPv4-mapped IPv6), DNS-resolve-then-pin against rebinding, per-hop redirect revalidation with protocol-downgrade block, 40-hex commit-SHA enforcement, and byte/timeout caps.",
+        "External finalizer adversarial verification of Wave 1: drove 12 attack classes through the compiled proxy with injected DNS/request deps (non-allowlist host, internal IP literal, DNS rebind to 169.254 and RFC1918, IPv4-mapped-IPv6, IPv6 ULA, HTTP downgrade, redirect-to-internal, redirect-to-non-allowlist, redirect-downgrade, symbolic ref, path traversal) — all fail-closed; positive round-trip signed snapshot verified, tampered/symbolic/non-2xx rejected.",
+        "Wave 2 (#1399) fed Wave 1 signed snapshots into the network-isolated analysis lane as delimiter-safe untrusted external data and bound consumed snapshots into result.output.sources[{sourceId, contentHash}] per the #1398 contract; the analysis tool policy stayed Read/Glob/Grep with an adversarial env-override regression test proving it cannot be widened.",
+        "External finalizer end-to-end verification of Wave 2: reconstructed the chain (signed snapshot -> isolated bridge consumption -> declared binding -> worker signature -> broker countersignature) and confirmed a source-grounded report verifies GREEN offline including the source-binding check; consumption-boundary revalidation rejected tampered content, unsigned snapshot, duplicate declaration, and over-cap, and an unbound snapshot was rejected RED by the offline verifier.",
+        "Scope boundary: merge does not activate live fetch; live GitHub fetch over the deployed proxy still requires worker/runner redeploy plus an operator-gated live fetch canary (out of this record's scope). Dispatch friction: 4 lanes dispatched across the two waves' A2A rounds with 2 substantive lanes used as implementation input; no worker names, secrets, endpoints, or private keys recorded.",
+        "Safety boundary: source refactor plus offline verifier/contract; no deploy/restart, DB/outbox/ACK/replay/prune/migration, provider send, release/tag/package publication, GitHub settings mutation, force-push/history rewrite, or raw sensitive-value recording."
+      ],
+      "recordedAt": "2026-07-07"
+    }
+  ]
+}

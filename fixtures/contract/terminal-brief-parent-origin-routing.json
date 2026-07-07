@@ -1,0 +1,276 @@
+{
+  "fixtureId": "a2a-nexus.contract.terminal-brief-parent-origin-routing.v1",
+  "contract": "contracts/a2a/parent-terminal-brief-aggregation.md",
+  "issue": "https://github.com/jinwon-int/a2a-broker/issues/634",
+  "description": "Four-case parent-origin Terminal Brief routing matrix. The initiating broker owns the parent/origin round and is the only operator-facing Terminal Brief sender; cross-team work is represented only as child/handoff projections relayed back to the initiating parent broker.",
+  "invariant": "initiating broker == parentBrokerId == originBrokerId == operatorFacingTerminalBriefSender",
+  "terminalBriefDefaultTitlePolicy": {
+    "defaultFormatPlaceholder": "A2A Terminal Brief 완료: worker(n/N)",
+    "defaultFormatTemplate": "A2A Terminal Brief 완료: <worker>(<completed>/<total>)",
+    "statusLabel": "완료",
+    "requiresKnownTotalForDefault": true,
+    "titleMetadataFields": [
+      "statusLabel",
+      "workerId",
+      "parentRoundOrder",
+      "parentRoundTotal",
+      "parentRoundId",
+      "originBrokerId",
+      "parentBrokerId",
+      "operatorFacingTerminalBriefSender"
+    ],
+    "operatorFacingOwnerRule": "initiatingBrokerId == parentBrokerId == originBrokerId == operatorFacingTerminalBriefSender",
+    "childOrHandoffMayRenderOperatorFacingTitle": false
+  },
+  "allowedTeamScopes": [
+    "team1-only",
+    "team2-only",
+    "team1+team2"
+  ],
+  "registeredBrokers": [
+    {
+      "brokerId": "broker-alpha",
+      "teamId": "team1"
+    },
+    {
+      "brokerId": "broker-beta",
+      "teamId": "team2"
+    }
+  ],
+  "routingCases": [
+    {
+      "caseId": "broker-alpha-team1-local",
+      "initiatingBrokerId": "broker-alpha",
+      "requestedTeamScope": "team1-only",
+      "parentBrokerId": "broker-alpha",
+      "originBrokerId": "broker-alpha",
+      "operatorFacingTerminalBriefSender": "broker-alpha",
+      "localTeamIds": [
+        "team1"
+      ],
+      "handoffBrokerId": null,
+      "childProjectionRequired": false,
+      "parentSeedRequired": false,
+      "forbiddenBrokerInvolvement": [
+        "broker-beta"
+      ],
+      "expectedPath": "local-only",
+      "terminalBriefNotification": {
+        "senderBrokerId": "broker-alpha",
+        "parentBrokerOnly": true,
+        "parentOriginOnly": true,
+        "titleMetadata": {
+          "statusLabel": "완료",
+          "workerId": "worker-delta",
+          "parentRoundOrder": 1,
+          "parentRoundTotal": 4,
+          "defaultTitle": "A2A Terminal Brief 완료: worker-delta(1/4)",
+          "renderedByBrokerId": "broker-alpha",
+          "operatorFacingOwnerIsParentOrigin": true,
+          "childOrHandoffRenderedOperatorFacingTitle": false
+        },
+        "childLocalNotificationSuppressed": false,
+        "relaySuccessSuppressesChildLocalNotification": false,
+        "relayFailureFallsBackToLocalNotification": false
+      },
+      "safety": {
+        "liveProviderSend": false,
+        "terminalOutboxAckMutated": false,
+        "dbMutationRequiredForContract": false,
+        "isApproval": false,
+        "isTerminalAck": false,
+        "isReadReceipt": false
+      }
+    },
+    {
+      "caseId": "broker-alpha-allteams-broker-beta-child",
+      "initiatingBrokerId": "broker-alpha",
+      "requestedTeamScope": "team1+team2",
+      "parentBrokerId": "broker-alpha",
+      "originBrokerId": "broker-alpha",
+      "operatorFacingTerminalBriefSender": "broker-alpha",
+      "localTeamIds": [
+        "team1"
+      ],
+      "handoffBrokerId": "broker-beta",
+      "handoffTeamIds": [
+        "team2"
+      ],
+      "childProjectionRequired": true,
+      "parentSeedRequired": true,
+      "projectionDestinationBrokerId": "broker-alpha",
+      "expectedPath": "local-plus-cross-team-child-projection",
+      "terminalBriefNotification": {
+        "senderBrokerId": "broker-alpha",
+        "parentBrokerOnly": true,
+        "parentOriginOnly": true,
+        "titleMetadata": {
+          "statusLabel": "완료",
+          "workerId": "worker-eta",
+          "parentRoundOrder": 2,
+          "parentRoundTotal": 4,
+          "defaultTitle": "A2A Terminal Brief 완료: worker-eta(2/4)",
+          "renderedByBrokerId": "broker-alpha",
+          "operatorFacingOwnerIsParentOrigin": true,
+          "childOrHandoffRenderedOperatorFacingTitle": false
+        },
+        "childLocalNotificationSuppressed": true,
+        "relaySuccessSuppressesChildLocalNotification": true,
+        "relayFailureFallsBackToLocalNotification": true
+      },
+      "safety": {
+        "liveProviderSend": false,
+        "terminalOutboxAckMutated": false,
+        "dbMutationRequiredForContract": false,
+        "isApproval": false,
+        "isTerminalAck": false,
+        "isReadReceipt": false
+      }
+    },
+    {
+      "caseId": "broker-beta-team2-local",
+      "initiatingBrokerId": "broker-beta",
+      "requestedTeamScope": "team2-only",
+      "parentBrokerId": "broker-beta",
+      "originBrokerId": "broker-beta",
+      "operatorFacingTerminalBriefSender": "broker-beta",
+      "localTeamIds": [
+        "team2"
+      ],
+      "handoffBrokerId": null,
+      "childProjectionRequired": false,
+      "parentSeedRequired": false,
+      "forbiddenBrokerInvolvement": [
+        "broker-alpha"
+      ],
+      "expectedPath": "local-only",
+      "terminalBriefNotification": {
+        "senderBrokerId": "broker-beta",
+        "parentBrokerOnly": true,
+        "parentOriginOnly": true,
+        "titleMetadata": {
+          "statusLabel": "완료",
+          "workerId": "worker-epsilon",
+          "parentRoundOrder": 3,
+          "parentRoundTotal": 4,
+          "defaultTitle": "A2A Terminal Brief 완료: worker-epsilon(3/4)",
+          "renderedByBrokerId": "broker-beta",
+          "operatorFacingOwnerIsParentOrigin": true,
+          "childOrHandoffRenderedOperatorFacingTitle": false
+        },
+        "childLocalNotificationSuppressed": false,
+        "relaySuccessSuppressesChildLocalNotification": false,
+        "relayFailureFallsBackToLocalNotification": false
+      },
+      "safety": {
+        "liveProviderSend": false,
+        "terminalOutboxAckMutated": false,
+        "dbMutationRequiredForContract": false,
+        "isApproval": false,
+        "isTerminalAck": false,
+        "isReadReceipt": false
+      }
+    },
+    {
+      "caseId": "broker-beta-allteams-broker-alpha-child",
+      "initiatingBrokerId": "broker-beta",
+      "requestedTeamScope": "team1+team2",
+      "parentBrokerId": "broker-beta",
+      "originBrokerId": "broker-beta",
+      "operatorFacingTerminalBriefSender": "broker-beta",
+      "localTeamIds": [
+        "team2"
+      ],
+      "handoffBrokerId": "broker-alpha",
+      "handoffTeamIds": [
+        "team1"
+      ],
+      "childProjectionRequired": true,
+      "parentSeedRequired": true,
+      "projectionDestinationBrokerId": "broker-beta",
+      "expectedPath": "local-plus-cross-team-child-projection",
+      "terminalBriefNotification": {
+        "senderBrokerId": "broker-beta",
+        "parentBrokerOnly": true,
+        "parentOriginOnly": true,
+        "titleMetadata": {
+          "statusLabel": "완료",
+          "workerId": "worker-gamma",
+          "parentRoundOrder": 4,
+          "parentRoundTotal": 4,
+          "defaultTitle": "A2A Terminal Brief 완료: worker-gamma(4/4)",
+          "renderedByBrokerId": "broker-beta",
+          "operatorFacingOwnerIsParentOrigin": true,
+          "childOrHandoffRenderedOperatorFacingTitle": false
+        },
+        "childLocalNotificationSuppressed": true,
+        "relaySuccessSuppressesChildLocalNotification": true,
+        "relayFailureFallsBackToLocalNotification": true
+      },
+      "safety": {
+        "liveProviderSend": false,
+        "terminalOutboxAckMutated": false,
+        "dbMutationRequiredForContract": false,
+        "isApproval": false,
+        "isTerminalAck": false,
+        "isReadReceipt": false
+      }
+    }
+  ],
+  "parentlessProjectionPolicy": {
+    "status": "missing_parent",
+    "acceptProjection": false,
+    "createParentImplicitly": false,
+    "localFallbackAllowedOnRelayFailure": true,
+    "terminalOutboxAckMutated": false,
+    "liveProviderSend": false
+  },
+  "requiredMetadataFields": [
+    "teamScope",
+    "initiatingBrokerId",
+    "originBrokerId",
+    "parentBrokerId",
+    "parentRoundId",
+    "parentRoundOrder",
+    "parentRoundTotal",
+    "handoffBrokerId",
+    "childBrokerId"
+  ],
+  "forbiddenInterpretations": [
+    "originBrokerId means child broker",
+    "Team2-only work routes through broker-alpha",
+    "Team1-only work routes through broker-beta",
+    "provider accepted/send evidence must be treated as non-ACK only",
+    "child broker sends an operator-facing parent Terminal Brief after relay success",
+    "child or handoff broker renders the operator-facing default Terminal Brief title",
+    "non-parent-origin broker owns the operator-facing Terminal Brief title",
+    "parentless child projection creates an implicit parent"
+  ],
+  "validationCommands": [
+    "node test/conformance/check-contract-fixtures.mjs",
+    "npm run test:conformance"
+  ],
+  "safetyConfirmations": {
+    "syntheticFixtureOnly": true,
+    "noProductionDeployOrRestart": true,
+    "noProductionDatabaseMutation": true,
+    "noLiveProviderSend": true,
+    "noTerminalOutboxAckMutation": true,
+    "noTerminalAckReplay": true,
+    "noSecretRotationOrDisclosure": true,
+    "noHostSpecificPrivatePath": true,
+    "noCrossWorkerRegistration": true,
+    "operatorApprovalNotInferred": true
+  },
+  "v0Freeze": {
+    "frozenAt": "2026-05-15T02:20:00+09:00",
+    "round": "a2a-broker-634-parent-origin-four-case-routing",
+    "scope": "Four-case Terminal Brief parent-origin routing matrix for broker-alpha/Team1 and broker-beta/Team2",
+    "nonAckBoundary": "routing cases define ownership and projection flow only; provider accepted/send evidence remains non-ACK"
+  },
+  "v1Freeze": {
+    "frozenAt": "2026-05-15T02:20:00+09:00",
+    "round": "a2a-broker-634-parent-origin-four-case-routing",
+    "scope": "Four-case Terminal Brief parent-origin routing matrix for broker-alpha/Team1 and broker-beta/Team2"
+  }
+}

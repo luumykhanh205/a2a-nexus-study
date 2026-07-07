@@ -1,0 +1,1638 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+import { __test, handleTask } from "./a2a-task-handler.mjs";
+import {
+  ADVISORY_SIDECAR_ROUTING_POLICY,
+  ALLOWED_WORKER_MODELS,
+  DEFAULT_WORKER_MODEL,
+  HERMES_UNSUPPORTED_WORKER_MODELS,
+  advisorySidecarWorkerModelPolicySnapshot,
+  canonicalizeWorkerModel,
+  isWorkerModelSupportedByPatchProfile,
+  resolveAdvisorySidecarFallbackDecision,
+  resolveAdvisorySidecarRoutingPolicy,
+  resolveWorkerModelInputs,
+  resolveWorkerThinkingInput,
+} from "./worker-model-policy.mjs";
+
+function task(overrides = {}) {
+  return {
+    id: "task-853",
+    intent: "noop",
+    assignedWorkerId: "workerdelta",
+    message: "source-only test",
+    payload: {
+      mode: "docker-broker-noop-smoke",
+      noOp: true,
+      runId: "run-853",
+      worker: "workerdelta",
+      sourceOnly: true,
+      ...overrides.payload,
+    },
+    ...overrides,
+  };
+}
+
+function sha256Prefix(text) {
+  return `sha256:${createHash("sha256").update(text, "utf8").digest("hex")}`;
+}
+
+function signedSnapshotFixture(overrides = {}) {
+  const content = overrides.content ?? "# source-grounded analysis fixture\nconst answer = 42;\n";
+  return {
+    schemaVersion: "a2a.retrieval.snapshot.v1",
+    canonicalization: "rfc8785-jcs-v1",
+    source: "github",
+    repo: "jinwon-int/a2a-nexus",
+    requestedRef: "838e58a7587d0f352cc1d19e6a0c5edae9903251",
+    resolvedRef: "838e58a7587d0f352cc1d19e6a0c5edae9903251",
+    path: "packages/broker/README.md",
+    fetchedAt: "2026-07-06T00:00:00.000Z",
+    byteLen: Buffer.byteLength(content, "utf8"),
+    contentHash: sha256Prefix(content),
+    content,
+    signature: { protected: "signed-header", signature: "signed-body" },
+    ...overrides,
+  };
+}
+
+test("direct task payload with allowlisted workerModel and workerThinking is accepted", () => {
+  const result = handleTask(task({
+    payload: {
+      workerModel: "deepseek/deepseek-v4-pro",
+      workerThinking: "high",
+    },
+  }), {});
+
+  assert.equal(result.error, undefined);
+  assert.equal(result.result.output.effectiveModel, "deepseek/deepseek-v4-pro");
+  assert.equal(result.result.output.effectiveThinking, "high");
+  assert.equal(result.result.output.modelFromPayload, true);
+  assert.ok(!JSON.stringify(result).includes("secret-value"));
+});
+
+test("unsupported workerModel fails closed before a patch attempt", () => {
+  const result = handleTask(task({
+    intent: "propose_patch",
+    payload: {
+      mode: "github-propose-patch",
+      issue: "#853",
+      workerModel: "deepseek/not-allowed",
+    },
+  }), {
+    A2A_DOCKER_RUNNER_CMD: "this-must-not-run",
+  });
+
+  assert.equal(result.error.code, "worker_model_not_allowed");
+  assert.match(result.error.message, /not in the allowlist/);
+  assert.deepEqual(result.error.details.allowedModels, [
+    "deepseek/deepseek-v4-flash",
+    "deepseek/deepseek-v4-pro",
+    "deepseek-v4-pro",
+    "openai-codex/gpt-5.5",
+    "gpt-5.5",
+    "grok-4.20",
+    "minimax-m3",
+  ]);
+});
+
+test("minimax-m3 payload workerModel is allowlisted and accepted (#673)", () => {
+  const result = handleTask(task({
+    payload: { workerModel: "minimax-m3" },
+  }), {});
+
+  assert.equal(result.error, undefined);
+  assert.equal(result.result.output.effectiveModel, "minimax-m3");
+  assert.equal(result.result.output.modelFromPayload, true);
+});
+
+const FLEET_BASELINE_WORKER_MODELS = [
+  "openai-codex/gpt-5.5",
+  "gpt-5.5",
+  "grok-4.20",
+  "deepseek-v4-pro",
+  "deepseek/deepseek-v4-pro",
+  "minimax-m3",
+];
+
+test("fleet baseline payload workerModels are allowlisted and accepted (#766)", () => {
+  for (const workerModel of FLEET_BASELINE_WORKER_MODELS) {
+    const result = handleTask(task({
+      payload: { workerModel },
+    }), {});
+
+    assert.equal(result.error, undefined, `${workerModel} should be accepted`);
+    assert.equal(result.result.output.effectiveModel, workerModel);
+    assert.equal(result.result.output.modelFromPayload, true);
+  }
+});
+
+test("fleet baseline env workerModels are accepted as Docker runner fallback (#766)", () => {
+  for (const workerModel of FLEET_BASELINE_WORKER_MODELS) {
+    const resolved = __test.resolveWorkerModel(task({}), { A2A_HERMES_DEFAULT_MODEL: workerModel });
+
+    assert.equal(resolved.model, workerModel);
+    assert.equal(resolved.fromPayload, false);
+  }
+});
+
+test("A2A_HERMES_DEFAULT_MODEL env resolves minimax-m3 as a fallback (#673)", () => {
+  const viaHermesEnv = __test.resolveWorkerModel(task({}), { A2A_HERMES_DEFAULT_MODEL: "minimax-m3" });
+  assert.equal(viaHermesEnv.model, "minimax-m3");
+  assert.equal(viaHermesEnv.fromPayload, false);
+
+  // The legacy env name still works too.
+  const viaOpenclawEnv = __test.resolveWorkerModel(task({}), { A2A_OPENCLAW_MODEL: "minimax-m3" });
+  assert.equal(viaOpenclawEnv.model, "minimax-m3");
+});
+
+test("worker model policy module exposes auditable allowlist and fallbacks (#799)", () => {
+  assert.deepEqual(ALLOWED_WORKER_MODELS, [
+    "deepseek/deepseek-v4-flash",
+    "deepseek/deepseek-v4-pro",
+    "deepseek-v4-pro",
+    "openai-codex/gpt-5.5",
+    "gpt-5.5",
+    "grok-4.20",
+    "minimax-m3",
+  ]);
+  assert.equal(DEFAULT_WORKER_MODEL, "openai-codex/gpt-5.5");
+  assert.deepEqual(HERMES_UNSUPPORTED_WORKER_MODELS, [
+    "deepseek/deepseek-v4-flash",
+    "deepseek-v4-flash",
+  ]);
+
+  assert.deepEqual(resolveWorkerModelInputs({ payloadModel: "minimax-m3" }), {
+    model: "minimax-m3",
+    fromPayload: true,
+  });
+  assert.deepEqual(resolveWorkerModelInputs({ payloadModel: "custom:minimax/minimax-m3" }), {
+    model: "minimax-m3",
+    fromPayload: true,
+  });
+  assert.match(
+    resolveWorkerModelInputs({ payloadModel: "deepseek/not-allowed" }).error,
+    /not in the allowlist/,
+  );
+  assert.match(
+    resolveWorkerModelInputs({ payloadModel: "custom:unknown/minimax-m3" }).error,
+    /not in the allowlist/,
+  );
+  assert.deepEqual(resolveWorkerModelInputs({ envModel: "not-allowed" }), {
+    model: DEFAULT_WORKER_MODEL,
+    fromPayload: false,
+  });
+  assert.deepEqual(resolveWorkerThinkingInput("max"), { thinking: "max", fromPayload: true });
+  assert.deepEqual(resolveWorkerThinkingInput("invalid"), { thinking: "low", fromPayload: false });
+});
+
+test("worker model policy prevents Hermes profile from accepting unsupported aliases (#799)", () => {
+  assert.equal(canonicalizeWorkerModel("deepseek-v4-flash"), "deepseek/deepseek-v4-flash");
+  assert.equal(canonicalizeWorkerModel("gpt-5.5"), "openai-codex/gpt-5.5");
+  assert.equal(canonicalizeWorkerModel("custom:minimax/minimax-m3"), "minimax-m3");
+
+  const rejected = isWorkerModelSupportedByPatchProfile("hermes", "deepseek-v4-flash");
+  assert.equal(rejected.supported, false);
+  assert.equal(rejected.failureCategory, "unsupported_hermes_model");
+  assert.equal(rejected.canonicalModel, "deepseek/deepseek-v4-flash");
+
+  const accepted = isWorkerModelSupportedByPatchProfile("hermes", "openai-codex/gpt-5.5");
+  assert.equal(accepted.supported, true);
+});
+
+test("advisory sidecar model policy snapshot is source-only and cannot bypass broker gates (#799)", () => {
+  const snapshot = advisorySidecarWorkerModelPolicySnapshot();
+  assert.equal(snapshot.advisoryOnly, true);
+  assert.equal(snapshot.defaultWorkerModel, DEFAULT_WORKER_MODEL);
+  assert.deepEqual(snapshot.allowedWorkerModels, ALLOWED_WORKER_MODELS);
+  assert.equal(snapshot.sidecarRecommendationBypassesAllowlist, false);
+  assert.equal(snapshot.sidecarRecommendationBypassesCapabilityChecks, false);
+  assert.equal(snapshot.sidecarRecommendationBypassesApprovalGates, false);
+  assert.equal(snapshot.sidecarRecommendationBypassesFinalizer, false);
+  assert.equal(snapshot.startsSidecarProcess, false);
+  assert.equal(snapshot.sendsProviderRequests, false);
+  assert.equal(snapshot.mutatesBrokerState, false);
+  assert.equal(snapshot.dispatchesTasks, false);
+  assert.equal(snapshot.routingInfluencePermitted, false);
+});
+
+test("advisory sidecar routing policy exposes explicit deterministic data (#804)", () => {
+  assert.equal(ADVISORY_SIDECAR_ROUTING_POLICY.kind, "a2a.advisory-sidecar-routing-policy.v1");
+  assert.deepEqual(ADVISORY_SIDECAR_ROUTING_POLICY.activationLabels, [
+    "advisory-sidecar",
+    "sidecar:advisory",
+    "sidecar-candidate",
+  ]);
+  assert.deepEqual(ADVISORY_SIDECAR_ROUTING_POLICY.requiredCapabilities, [
+    "advisory-sidecar",
+    "source-analysis",
+  ]);
+  assert.equal(ADVISORY_SIDECAR_ROUTING_POLICY.advisoryOnly, true);
+  assert.equal(ADVISORY_SIDECAR_ROUTING_POLICY.routingInfluencePermitted, false);
+  assert.equal(ADVISORY_SIDECAR_ROUTING_POLICY.allowedRoute, "default_worker");
+  assert.equal(ADVISORY_SIDECAR_ROUTING_POLICY.advisoryCandidateRoute, "advisory_sidecar");
+  assert.equal(ADVISORY_SIDECAR_ROUTING_POLICY.bypasses.allowlist, false);
+  assert.equal(ADVISORY_SIDECAR_ROUTING_POLICY.bypasses.capabilityChecks, false);
+  assert.equal(ADVISORY_SIDECAR_ROUTING_POLICY.bypasses.approvalGates, false);
+  assert.equal(ADVISORY_SIDECAR_ROUTING_POLICY.bypasses.finalizer, false);
+});
+
+test("advisory sidecar routing permits advisory metadata without changing operational route (#804, #831)", () => {
+  const route = resolveAdvisorySidecarRoutingPolicy({
+    taskLabels: ["advisory-sidecar", "source-only"],
+    workerModel: "deepseek/deepseek-v4-pro",
+    patchProfile: "docker",
+    workerCapabilities: ["advisory-sidecar", "source-analysis", "github-read"],
+    requiresApproval: false,
+  });
+
+  assert.deepEqual(route, {
+    status: "allowed",
+    route: "default_worker",
+    advisoryOnly: true,
+    selectedModel: "deepseek/deepseek-v4-pro",
+    selectedThinking: "low",
+    reasons: [],
+    evidence: {
+      labelMatched: "advisory-sidecar",
+      modelAllowed: true,
+      capabilityChecksPassed: true,
+      approvalGatePassed: true,
+      finalizerRequired: true,
+      routingInfluencePermitted: false,
+      advisoryCandidateRoute: "advisory_sidecar",
+      operationalRoutingChanged: false,
+    },
+    bypasses: {
+      allowlist: false,
+      capabilityChecks: false,
+      approvalGates: false,
+      finalizer: false,
+    },
+  });
+
+  const minimaxRoute = resolveAdvisorySidecarRoutingPolicy({
+    taskLabels: ["advisory-sidecar"],
+    workerModel: "custom:minimax/minimax-m3",
+    patchProfile: "hermes",
+    workerCapabilities: ["advisory-sidecar", "source-analysis"],
+    requiresApproval: false,
+  });
+
+  assert.equal(minimaxRoute.status, "allowed");
+  assert.equal(minimaxRoute.route, "default_worker");
+  assert.equal(minimaxRoute.evidence.advisoryCandidateRoute, "advisory_sidecar");
+  assert.equal(minimaxRoute.evidence.routingInfluencePermitted, false);
+  assert.equal(minimaxRoute.evidence.operationalRoutingChanged, false);
+  assert.equal(minimaxRoute.selectedModel, "minimax-m3");
+  assert.deepEqual(minimaxRoute.reasons, []);
+  assert.equal(minimaxRoute.evidence.modelAllowed, true);
+});
+
+test("advisory sidecar routing blocks unsupported model, missing capability, and approval bypass attempts (#804)", () => {
+  const route = resolveAdvisorySidecarRoutingPolicy({
+    taskLabels: ["sidecar:advisory"],
+    workerModel: "deepseek/deepseek-v4-flash",
+    patchProfile: "hermes",
+    workerCapabilities: ["source-analysis"],
+    requiresApproval: true,
+  });
+
+  assert.equal(route.status, "blocked");
+  assert.equal(route.route, "finalizer_review");
+  assert.deepEqual(route.reasons, [
+    "worker_model_not_supported_by_profile",
+    "missing_worker_capability:advisory-sidecar",
+    "approval_gate_required",
+  ]);
+  assert.equal(route.evidence.modelAllowed, true);
+  assert.equal(route.evidence.capabilityChecksPassed, false);
+  assert.equal(route.evidence.approvalGatePassed, false);
+  assert.equal(route.evidence.finalizerRequired, true);
+  assert.equal(route.bypasses.allowlist, false);
+  assert.equal(route.bypasses.capabilityChecks, false);
+  assert.equal(route.bypasses.approvalGates, false);
+  assert.equal(route.bypasses.finalizer, false);
+});
+
+test("advisory sidecar routing falls back deterministically when no activation label is present (#804)", () => {
+  const route = resolveAdvisorySidecarRoutingPolicy({
+    taskLabels: ["source-only"],
+    workerCapabilities: ["source-analysis"],
+  });
+
+  assert.deepEqual(route, {
+    status: "fallback",
+    route: "default_worker",
+    advisoryOnly: true,
+    selectedModel: DEFAULT_WORKER_MODEL,
+    selectedThinking: "low",
+    reasons: ["no_advisory_route_label"],
+    evidence: {
+      labelMatched: null,
+      modelAllowed: true,
+      capabilityChecksPassed: false,
+      approvalGatePassed: true,
+      finalizerRequired: true,
+      routingInfluencePermitted: false,
+      advisoryCandidateRoute: "advisory_sidecar",
+      operationalRoutingChanged: false,
+    },
+    bypasses: {
+      allowlist: false,
+      capabilityChecks: false,
+      approvalGates: false,
+      finalizer: false,
+    },
+  });
+});
+
+
+
+test("advisory sidecar cannot select an operational sidecar route without a future live-routing gate (#831)", () => {
+  for (const input of [
+    {
+      taskLabels: ["advisory-sidecar"],
+      workerModel: "deepseek/deepseek-v4-pro",
+      patchProfile: "docker",
+      workerCapabilities: ["advisory-sidecar", "source-analysis"],
+      requiresApproval: false,
+    },
+    {
+      taskLabels: ["sidecar:advisory"],
+      workerModel: "minimax-m3",
+      patchProfile: "hermes",
+      workerCapabilities: ["advisory-sidecar", "source-analysis", "github-read"],
+      requiresApproval: false,
+    },
+    {
+      taskLabels: ["sidecar-candidate"],
+      workerModel: "openai-codex/gpt-5.5",
+      patchProfile: "hermes",
+      workerCapabilities: ["advisory-sidecar", "source-analysis"],
+      requiresApproval: false,
+    },
+  ]) {
+    const route = resolveAdvisorySidecarRoutingPolicy(input);
+    assert.equal(route.status, "allowed");
+    assert.equal(route.route, "default_worker");
+    assert.equal(route.evidence.advisoryCandidateRoute, "advisory_sidecar");
+    assert.equal(route.evidence.routingInfluencePermitted, false);
+    assert.equal(route.evidence.operationalRoutingChanged, false);
+    assert.equal(route.bypasses.finalizer, false);
+  }
+});
+
+test("advisory sidecar fallback decision fails closed for disabled, unavailable, timeout, schema, and bypass cases (#811)", () => {
+  const cases = [
+    { name: "null-input", input: null, reason: "sidecar_disabled" },
+    { name: "disabled", input: { enabled: false }, reason: "sidecar_disabled" },
+    { name: "unavailable", input: { enabled: true, available: false }, reason: "sidecar_unavailable" },
+    { name: "timeout", input: { enabled: true, available: true, timedOut: true }, reason: "sidecar_timeout" },
+    { name: "schema", input: { enabled: true, available: true, response: { route: "advisory_sidecar" } }, reason: "sidecar_schema_mismatch" },
+    { name: "unknown-recommendation", input: { enabled: true, available: true, response: { schemaVersion: "a2a.advisory-sidecar.response.v1", recommendation: "use_sidecar", bypasses: { allowlist: false, capabilityChecks: false, approvalGates: false, finalizer: false } } }, reason: "sidecar_schema_mismatch" },
+    { name: "missing-bypass-key", input: { enabled: true, available: true, response: { schemaVersion: "a2a.advisory-sidecar.response.v1", recommendation: "continue_default", bypasses: { finalizer: false } } }, reason: "sidecar_schema_mismatch" },
+    { name: "prototype-supplied-schema", input: { enabled: true, available: true, response: Object.create({ schemaVersion: "a2a.advisory-sidecar.response.v1", recommendation: "continue_default", bypasses: { allowlist: false, capabilityChecks: false, approvalGates: false, finalizer: false } }) }, reason: "sidecar_schema_mismatch" },
+    { name: "prototype-supplied-bypass-gates", input: { enabled: true, available: true, response: { schemaVersion: "a2a.advisory-sidecar.response.v1", recommendation: "continue_default", bypasses: Object.create({ allowlist: false, capabilityChecks: false, approvalGates: false, finalizer: false }) } }, reason: "sidecar_schema_mismatch" },
+    { name: "bypass", input: { enabled: true, available: true, response: { schemaVersion: "a2a.advisory-sidecar.response.v1", recommendation: "continue_default", bypasses: { finalizer: true } } }, reason: "sidecar_bypass_recommended:finalizer" },
+  ];
+
+  for (const { name, input, reason } of cases) {
+    const decision = resolveAdvisorySidecarFallbackDecision(input);
+    assert.equal(decision.status, "fallback", name);
+    assert.equal(decision.route, "default_worker", name);
+    assert.equal(decision.advisoryOnly, true, name);
+    assert.equal(decision.finalizerRequired, true, name);
+    assert.equal(decision.startsSidecarProcess, false, name);
+    assert.equal(decision.sendsProviderRequests, false, name);
+    assert.equal(decision.mutatesBrokerState, false, name);
+    assert.equal(decision.bypasses.finalizer, false, name);
+    assert.ok(decision.reasons.includes(reason), `${name} should include ${reason}`);
+  }
+});
+
+test("advisory sidecar fallback decision accepts only valid advisory-only schema without bypasses (#811)", () => {
+  const decision = resolveAdvisorySidecarFallbackDecision({
+    enabled: true,
+    available: true,
+    response: {
+      schemaVersion: "a2a.advisory-sidecar.response.v1",
+      recommendation: "continue_default",
+      bypasses: {
+        allowlist: false,
+        capabilityChecks: false,
+        approvalGates: false,
+        finalizer: false,
+      },
+    },
+  });
+
+  assert.equal(decision.status, "accepted_advisory");
+  assert.equal(decision.route, "default_worker");
+  assert.deepEqual(decision.reasons, []);
+  assert.equal(decision.finalizerRequired, true);
+  assert.equal(decision.advisoryOnly, true);
+});
+
+test("normal source-only task uses current fleet baseline model and low thinking by default (#766)", () => {
+  const runnerTask = __test.buildRunnerTask(task({
+    intent: "propose_patch",
+    payload: {
+      mode: "github-propose-patch",
+      issue: "#853",
+      issueUrl: "https://github.com/jinwon-int/a2a-broker/issues/853",
+      repo: "jinwon-int/a2a-broker",
+    },
+  }), {});
+
+  assert.equal(runnerTask.workerModel, "openai-codex/gpt-5.5");
+  assert.equal(runnerTask.workerThinking, "low");
+});
+
+test("github runner task defaults to 60 minutes", () => {
+  const runnerTask = __test.buildRunnerTask(task({
+    intent: "propose_patch",
+    payload: {
+      mode: "github-propose-patch",
+      issue: "#853",
+      issueUrl: "https://github.com/jinwon-int/a2a-broker/issues/853",
+      repo: "jinwon-int/a2a-broker",
+    },
+  }), {});
+
+  assert.equal(__test.DEFAULT_OPENCLAW_TIMEOUT_SEC, 60 * 60);
+  assert.equal(runnerTask.timeoutMs, 60 * 60 * 1000);
+});
+
+test("runner task carries model and thinking overrides to downstream runner command input", () => {
+  const runnerTask = __test.buildRunnerTask(task({
+    intent: "propose_patch",
+    payload: {
+      mode: "github-propose-patch",
+      issue: "#853",
+      issueUrl: "https://github.com/jinwon-int/a2a-broker/issues/853",
+      repo: "jinwon-int/a2a-broker",
+      workerModel: "deepseek/deepseek-v4-pro",
+      workerThinking: "high",
+    },
+  }), {});
+
+  assert.equal(runnerTask.workerModel, "deepseek/deepseek-v4-pro");
+  assert.equal(runnerTask.workerThinking, "high");
+});
+
+test("effective model evidence is sanitized and contains no secret fields", () => {
+  const result = handleTask(task({
+    payload: {
+      workerModel: "deepseek/deepseek-v4-pro",
+      workerThinking: "max",
+      token: "secret-value",
+    },
+  }), {});
+
+  const output = result.result.output;
+  assert.equal(output.effectiveModel, "deepseek/deepseek-v4-pro");
+  assert.equal(output.effectiveThinking, "max");
+  assert.equal(output.modelFromPayload, true);
+  assert.ok(!Object.keys(output).some((key) => /token|secret|password/i.test(key)));
+  assert.ok(!JSON.stringify(output).includes("secret-value"));
+});
+
+function patchTask(overrides = {}) {
+  const { payload: payloadOverrides, ...restOverrides } = overrides;
+  return {
+    id: "task-gh-patch",
+    intent: "propose_patch",
+    message: "Implement the fix",
+    payload: {
+      mode: "github-propose-patch",
+      repo: "jinwon-int/a2a-broker",
+      issue: "#1256",
+      issueUrl: "https://github.com/jinwon-int/a2a-broker/issues/1256",
+      ...(payloadOverrides || {}),
+    },
+    ...restOverrides,
+  };
+}
+
+test("Hermes patch profile rejects deepseek flash before docker runner execution (#776)", () => {
+  const result = handleTask(patchTask({
+    payload: { workerModel: "deepseek/deepseek-v4-flash" },
+  }), {
+    A2A_EXECUTOR_MODE: "docker",
+    A2A_DOCKER_RUNNER_BIN: "this-must-not-run",
+    A2A_DOCKER_RUNNER_PATCH_COMMAND_PROFILE: "hermes",
+  });
+
+  assert.equal(result.error.code, "worker_model_not_supported_by_profile");
+  assert.equal(result.error.details.failureCategory, "unsupported_hermes_model");
+  assert.equal(result.error.details.profile, "hermes");
+  assert.equal(result.error.details.requestedModel, "deepseek/deepseek-v4-flash");
+});
+
+test("Hermes runner image rejects env default deepseek flash before docker runner execution (#776)", () => {
+  const result = handleTask(patchTask(), {
+    A2A_EXECUTOR_MODE: "docker",
+    A2A_DOCKER_RUNNER_BIN: "this-must-not-run",
+    A2A_DOCKER_RUNNER_IMAGE: "a2a-docker-runner-hermes:5f0ff71",
+    A2A_OPENCLAW_MODEL: "deepseek/deepseek-v4-flash",
+  });
+
+  assert.equal(result.error.code, "worker_model_not_supported_by_profile");
+  assert.equal(result.error.details.canonicalModel, "deepseek/deepseek-v4-flash");
+});
+
+test("github-propose-patch + allowNoChanges=true sets runnerTask.allowNoChanges", () => {
+  const runnerTask = __test.buildRunnerTask(patchTask({
+    payload: { allowNoChanges: true },
+  }), {});
+
+  assert.equal(runnerTask.allowNoChanges, true);
+  assert.equal(runnerTask.readOnlyValidation, undefined);
+});
+
+test("github-propose-patch + readOnlyValidation=true sets both flags", () => {
+  const runnerTask = __test.buildRunnerTask(patchTask({
+    payload: { readOnlyValidation: true },
+  }), {});
+
+  assert.equal(runnerTask.allowNoChanges, true);
+  assert.equal(runnerTask.readOnlyValidation, true);
+});
+
+test("github-propose-patch + validationOnly=true sets both flags", () => {
+  const runnerTask = __test.buildRunnerTask(patchTask({
+    payload: { validationOnly: true },
+  }), {});
+
+  assert.equal(runnerTask.allowNoChanges, true);
+  assert.equal(runnerTask.readOnlyValidation, true);
+});
+
+test("github-propose-patch + evidenceOnlyAllowed=true sets allowNoChanges", () => {
+  const runnerTask = __test.buildRunnerTask(patchTask({
+    payload: { evidenceOnlyAllowed: true },
+  }), {});
+
+  assert.equal(runnerTask.allowNoChanges, true);
+  assert.equal(runnerTask.readOnlyValidation, undefined);
+});
+
+test("github-propose-patch with no flags keeps existing behavior (no allowNoChanges/readOnlyValidation)", () => {
+  const runnerTask = __test.buildRunnerTask(patchTask({}), {});
+
+  assert.equal(runnerTask.allowNoChanges, undefined);
+  assert.equal(runnerTask.readOnlyValidation, undefined);
+});
+
+test("existing read-only evidence task still sets readOnlyValidation", () => {
+  const runnerTask = __test.buildRunnerTask({
+    id: "task-readonly",
+    intent: "analyze",
+    message: "Read-only verification",
+    payload: {
+      mode: "github-read-only-validation",
+      repo: "jinwon-int/a2a-broker",
+      issue: "#988",
+      issueUrl: "https://github.com/jinwon-int/a2a-broker/issues/988",
+    },
+  }, {});
+
+  assert.equal(runnerTask.readOnlyValidation, true);
+  // Non-patch tasks should NOT get allowNoChanges from this propagation
+  assert.equal(runnerTask.allowNoChanges, undefined);
+});
+
+test("github-readonly-validation alias is treated as GitHub evidence and refuses generic builtin success", () => {
+  const result = handleTask({
+    id: "task-readonly-alias",
+    intent: "analyze",
+    message: "Analyze source bundle only",
+    payload: {
+      mode: "github-readonly-validation",
+      repo: "jinwon-int/a2a-nexus",
+      issue: "#645",
+      sourceOnly: true,
+      githubWriteAllowed: false,
+    },
+  }, {
+    A2A_EXECUTOR_MODE: "builtin",
+  });
+
+  assert.equal(result.error?.code, "github_executor_not_configured");
+  assert.match(result.error?.message ?? "", /refusing built-in no-op success/);
+});
+
+function writeHybridRunnerStub(path, body) {
+  writeFileSync(path, `#!/usr/bin/env node\n${body}\n`);
+  chmodSync(path, 0o755);
+}
+
+test("H2 GREEN: no executionMode flag preserves existing docker runner behavior (#1348)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-h2-no-flag-"));
+  const runner = join(dir, "fake-runner.mjs");
+  writeHybridRunnerStub(runner, `
+process.stdout.write(JSON.stringify({
+  ok: true,
+  status: "pr_opened",
+  prUrl: "https://github.com/jinwon-int/a2a-nexus/pull/9997",
+  branch: "h2-no-flag-compat",
+  filesChanged: ["packages/broker/src/core/store.ts"],
+  tests: ["legacy path still accepts runner evidence"]
+}) + "\\n");
+`);
+
+  try {
+    const result = handleTask(patchTask({
+      id: "task-h2-no-flag-compat",
+      payload: {
+        repo: "jinwon-int/a2a-nexus",
+        issue: "#1348",
+        issueUrl: "https://github.com/jinwon-int/a2a-nexus/issues/1348",
+      },
+    }), {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "docker",
+      A2A_DOCKER_RUNNER_BIN: runner,
+    });
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.result?.output?.prUrl, "https://github.com/jinwon-int/a2a-nexus/pull/9997");
+    assert.deepEqual(result.result?.output?.filesChanged, ["packages/broker/src/core/store.ts"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("H2 RED: hybrid-subagent budget exhaustion fails closed before runner spawn (#1348)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-h2-budget-red-"));
+  const runner = join(dir, "fake-runner.mjs");
+  const invocation = join(dir, "runner-invoked.json");
+  writeHybridRunnerStub(runner, `
+const { readFileSync, writeFileSync } = await import("node:fs");
+const taskPath = process.argv.at(-1);
+const task = JSON.parse(readFileSync(taskPath, "utf8"));
+writeFileSync(${JSON.stringify(invocation)}, JSON.stringify(task, null, 2));
+process.stdout.write(JSON.stringify({
+  ok: true,
+  status: "pr_opened",
+  prUrl: "https://github.com/jinwon-int/a2a-nexus/pull/9999",
+  branch: "h2-budget-should-not-run",
+  filesChanged: ["packages/broker/src/core/broker-exchange-task-decision.ts"],
+  tests: ["not expected to run"]
+}) + "\\n");
+`);
+
+  try {
+    const result = handleTask(patchTask({
+      id: "task-h2-budget-exhausted",
+      payload: {
+        repo: "jinwon-int/a2a-nexus",
+        issue: "#1348",
+        issueUrl: "https://github.com/jinwon-int/a2a-nexus/issues/1348",
+        executionMode: "hybrid-subagent",
+        subagentBudget: { max: 0, remaining: 0 },
+        declaredScope: { paths: ["packages/broker/src/core/broker-exchange-task-decision.ts"] },
+      },
+    }), {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "docker",
+      A2A_DOCKER_RUNNER_BIN: runner,
+    });
+
+    assert.equal(result.result, undefined);
+    assert.equal(result.error?.code, "hybrid_subagent_budget_exhausted");
+    assert.match(result.error?.message ?? "", /subagentBudget/i);
+    assert.equal(existsSync(invocation), false, "budget-exhausted H2 tasks must not invoke the runner");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("H2 RED: hybrid-subagent declaredScope rejects out-of-scope runner evidence (#1348)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-h2-scope-red-"));
+  const runner = join(dir, "fake-runner.mjs");
+  writeHybridRunnerStub(runner, `
+process.stdout.write(JSON.stringify({
+  ok: true,
+  status: "pr_opened",
+  prUrl: "https://github.com/jinwon-int/a2a-nexus/pull/9998",
+  branch: "h2-scope-drift",
+  filesChanged: ["packages/broker/src/core/store.ts"],
+  tests: ["npx tsx --test packages/broker/src/core/lifecycle.test.ts -> pass"]
+}) + "\\n");
+`);
+
+  try {
+    const result = handleTask(patchTask({
+      id: "task-h2-scope-drift",
+      payload: {
+        repo: "jinwon-int/a2a-nexus",
+        issue: "#1348",
+        issueUrl: "https://github.com/jinwon-int/a2a-nexus/issues/1348",
+        executionMode: "hybrid-subagent",
+        subagentBudget: { max: 2, remaining: 1 },
+        declaredScope: { paths: ["packages/broker/src/core/broker-exchange-task-decision.ts"] },
+      },
+    }), {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "docker",
+      A2A_DOCKER_RUNNER_BIN: runner,
+    });
+
+    assert.equal(result.result, undefined);
+    assert.equal(result.error?.code, "hybrid_declared_scope_violation");
+    assert.deepEqual(result.error?.details?.outsideDeclaredScope, ["packages/broker/src/core/store.ts"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("H2 GREEN: hybrid-subagent accepts in-budget in-scope runner evidence (#1348)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-h2-happy-path-"));
+  const runner = join(dir, "fake-runner.mjs");
+  const invocation = join(dir, "runner-invoked.json");
+  writeHybridRunnerStub(runner, `
+const { readFileSync, writeFileSync } = await import("node:fs");
+const taskPath = process.argv.at(-1);
+const task = JSON.parse(readFileSync(taskPath, "utf8"));
+writeFileSync(${JSON.stringify(invocation)}, JSON.stringify(task, null, 2));
+process.stdout.write(JSON.stringify({
+  ok: true,
+  status: "pr_opened",
+  prUrl: "https://github.com/jinwon-int/a2a-nexus/pull/9996",
+  branch: "h2-happy-path",
+  filesChanged: ["packages/broker/src/core/broker-exchange-task-decision.ts"],
+  tests: ["hybrid happy path runner invoked"]
+}) + "\\n");
+`);
+
+  try {
+    const result = handleTask(patchTask({
+      id: "task-h2-happy-path",
+      payload: {
+        repo: "jinwon-int/a2a-nexus",
+        issue: "#1348",
+        issueUrl: "https://github.com/jinwon-int/a2a-nexus/issues/1348",
+        executionMode: "hybrid-subagent",
+        subagentBudget: { max: 2, remaining: 1 },
+        declaredScope: { paths: ["packages/broker/src/core/broker-exchange-task-decision.ts"] },
+      },
+    }), {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "docker",
+      A2A_DOCKER_RUNNER_BIN: runner,
+    });
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.result?.output?.prUrl, "https://github.com/jinwon-int/a2a-nexus/pull/9996");
+    assert.equal(existsSync(invocation), true, "in-budget H2 tasks should invoke the runner");
+    assert.deepEqual(result.result?.output?.filesChanged, ["packages/broker/src/core/broker-exchange-task-decision.ts"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("H2 GREEN: declaredScope uses directory-boundary matching, not substring matching (#1348/#1235)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-h2-scope-boundary-"));
+  const runner = join(dir, "fake-runner.mjs");
+  writeHybridRunnerStub(runner, `
+process.stdout.write(JSON.stringify({
+  ok: true,
+  status: "pr_opened",
+  prUrl: "https://github.com/jinwon-int/a2a-nexus/pull/9995",
+  branch: "h2-boundary-drift",
+  filesChanged: ["packages/broker-evil/src/backdoor.ts"],
+  tests: ["boundary drift should fail"]
+}) + "\\n");
+`);
+
+  try {
+    const result = handleTask(patchTask({
+      id: "task-h2-scope-boundary",
+      payload: {
+        repo: "jinwon-int/a2a-nexus",
+        issue: "#1348",
+        issueUrl: "https://github.com/jinwon-int/a2a-nexus/issues/1348",
+        executionMode: "hybrid-subagent",
+        subagentBudget: { max: 2, remaining: 1 },
+        declaredScope: { paths: ["packages/broker/**"] },
+      },
+    }), {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "docker",
+      A2A_DOCKER_RUNNER_BIN: runner,
+    });
+
+    assert.equal(result.result, undefined);
+    assert.equal(result.error?.code, "hybrid_declared_scope_violation");
+    assert.deepEqual(result.error?.details?.outsideDeclaredScope, ["packages/broker-evil/src/backdoor.ts"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("github-read-only-validation uses the read-only analysis bridge when enabled (#884)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-openclaw-analysis-"));
+  const bin = join(dir, "fake-openclaw.mjs");
+  writeFileSync(bin, `#!/usr/bin/env node
+const response = {
+  status: "done",
+  summary: "source-backed readonly validation reached analysis bridge",
+  findings: ["bridge invoked"],
+  risks: ["none"],
+  recommendations: ["continue"],
+  evidenceRefs: ["#884"],
+  recoverySource: "state_db"
+};
+process.stdout.write(JSON.stringify({ text: JSON.stringify(response) }) + "\\n");
+`);
+  chmodSync(bin, 0o755);
+  try {
+    const result = handleTask({
+      id: "task-readonly-bridge",
+      intent: "analyze",
+      assignedWorkerId: "workerbeta",
+      message: "Analyze #884 read-only evidence",
+      payload: {
+        mode: "github-read-only-validation",
+        repo: "jinwon-int/a2a-nexus",
+        issue: "#884",
+        sourceOnly: true,
+        readOnlyValidation: true,
+        noLive: true,
+        noGitHubWrites: true,
+      },
+    }, {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "builtin",
+      A2A_OPENCLAW_ANALYSIS_ENABLED: "1",
+      A2A_OPENCLAW_ANALYSIS_BIN: bin,
+      A2A_OPENCLAW_ANALYSIS_TIMEOUT_SEC: "1",
+      A2A_NODE_ID: "workerbeta",
+    });
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.result.output.analysisKind, "analysis_bridge");
+    assert.equal(result.result.output.bridgeAdapter, "openclaw");
+    assert.equal(result.result.output.analysisStatus, "done");
+    assert.equal(result.result.output.recoverySource, "state_db");
+    assert.match(result.result.summary, /analysis bridge done/);
+    assert.equal(result.result.note, "read-only A2A analysis completed through analysis bridge");
+    assert.deepEqual(result.result.output.findings, ["bridge invoked"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("analysis bridge injects signed retrieval snapshots and declares result.output.sources (#1378 K2 wave2)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-analysis-snapshot-binding-"));
+  const bin = join(dir, "fake-openclaw-snapshot.mjs");
+  const snapshot = signedSnapshotFixture();
+  writeFileSync(bin, `#!/usr/bin/env node
+import { readFileSync } from "node:fs";
+const payload = JSON.parse(readFileSync(process.env.A2A_ANALYSIS_PAYLOAD_FILE, "utf8"));
+const files = payload.sourceBundle?.files || [];
+if (files.length !== 1) throw new Error("expected exactly one retrieval snapshot source carrier");
+if (!files[0].untrustedExternalData) throw new Error("snapshot carrier must be marked untrustedExternalData");
+if (!String(files[0].contentText || "").includes("<untrusted_external_data ")) throw new Error("snapshot content must be delimiter-safe external data");
+if (String(files[0].contentText || "").includes("signature")) throw new Error("source carrier text must not expose signature material");
+const response = {
+  status: "done",
+  summary: "snapshot-backed analysis reached bridge",
+  findings: ["bridge consumed signed snapshot carrier"],
+  risks: [],
+  recommendations: ["declare consumed snapshot in result.output.sources"],
+  evidenceRefs: [files[0].repo + ":" + files[0].path]
+};
+process.stdout.write(JSON.stringify({ payloads: [{ text: JSON.stringify(response) }] }) + "\\n");
+`);
+  chmodSync(bin, 0o755);
+  try {
+    const result = handleTask({
+      id: "task-snapshot-binding",
+      intent: "analyze",
+      assignedWorkerId: "workergamma",
+      message: "Analyze from signed retrieval snapshot only",
+      payload: {
+        mode: "github-read-only-validation",
+        repo: "jinwon-int/a2a-nexus",
+        issue: "#1378",
+        sourceOnly: true,
+        readOnlyValidation: true,
+        noLive: true,
+        noGitHubWrites: true,
+        sourceBundle: { files: [] },
+        retrievalSnapshots: [snapshot],
+      },
+    }, {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "builtin",
+      A2A_OPENCLAW_ANALYSIS_ENABLED: "1",
+      A2A_OPENCLAW_ANALYSIS_BIN: bin,
+      A2A_OPENCLAW_ANALYSIS_TIMEOUT_SEC: "1",
+      A2A_NODE_ID: "workergamma",
+    });
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.result.output.analysisStatus, "done");
+    assert.equal(result.result.output.sources.length, 1);
+    assert.match(result.result.output.sources[0].sourceId, /^github-retrieval:sha256:[0-9a-f]{64}$/);
+    assert.equal(result.result.output.sources[0].contentHash, snapshot.contentHash);
+    assert.doesNotMatch(JSON.stringify(result.result.output.sources), /source-grounded analysis fixture/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("analysis bridge rejects unsigned retrieval snapshots before invoking bridge (#1378 K2 wave2)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-analysis-unsigned-snapshot-"));
+  const bin = join(dir, "must-not-run.mjs");
+  writeFileSync(bin, `#!/usr/bin/env node\nthrow new Error("analysis bridge must not run for unsigned snapshots");\n`);
+  chmodSync(bin, 0o755);
+  try {
+    const snapshot = signedSnapshotFixture();
+    delete snapshot.signature;
+    const result = handleTask({
+      id: "task-unsigned-snapshot",
+      intent: "analyze",
+      assignedWorkerId: "workergamma",
+      message: "Analyze from signed retrieval snapshot only",
+      payload: {
+        mode: "github-read-only-validation",
+        sourceOnly: true,
+        readOnlyValidation: true,
+        noLive: true,
+        noGitHubWrites: true,
+        sourceBundle: { files: [] },
+        retrievalSnapshots: [snapshot],
+      },
+    }, {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "builtin",
+      A2A_OPENCLAW_ANALYSIS_ENABLED: "1",
+      A2A_OPENCLAW_ANALYSIS_BIN: bin,
+      A2A_OPENCLAW_ANALYSIS_TIMEOUT_SEC: "1",
+      A2A_NODE_ID: "workergamma",
+    });
+
+    assert.equal(result.error.code, "retrieval_snapshot_invalid");
+    assert.match(result.error.message, /missing signed snapshot signature/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("github-read-only-validation prefers analysis bridge over docker patch/no-diff routing (#1275)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-readonly-routing-"));
+  const runner = join(dir, "fake-runner.mjs");
+  const bin = join(dir, "fake-analysis.mjs");
+  writeFileSync(runner, `#!/usr/bin/env node
+process.stdout.write(JSON.stringify({ ok: true, status: "done", noDiff: true }) + "\\n");
+`);
+  writeFileSync(bin, `#!/usr/bin/env node
+const response = {
+  status: "done",
+  summary: "read-only review reached analysis bridge instead of docker patch path",
+  findings: ["analysis bridge invoked"],
+  risks: ["none"],
+  recommendations: ["continue"],
+  evidenceRefs: ["#1275"]
+};
+process.stdout.write(JSON.stringify({ payloads: [{ text: JSON.stringify(response) }] }) + "\\n");
+`);
+  chmodSync(runner, 0o755);
+  chmodSync(bin, 0o755);
+  try {
+    const result = handleTask({
+      id: "task-readonly-routing",
+      intent: "analyze",
+      assignedWorkerId: "gongyung",
+      message: "GO/NO-GO read-only review should not require a patch diff",
+      payload: {
+        mode: "github-read-only-validation",
+        repo: "jinwon-int/a2a-nexus",
+        issue: "#1275",
+        sourceOnly: true,
+        readOnlyValidation: true,
+        noLive: true,
+        noGitHubWrites: true,
+      },
+    }, {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "docker",
+      A2A_DOCKER_RUNNER_SCOPE: "all-github",
+      A2A_DOCKER_RUNNER_BIN: runner,
+      A2A_OPENCLAW_ANALYSIS_ENABLED: "1",
+      A2A_OPENCLAW_ANALYSIS_BIN: bin,
+      A2A_OPENCLAW_ANALYSIS_TIMEOUT_SEC: "1",
+      A2A_NODE_ID: "gongyung",
+    });
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.result.output.analysisKind, "analysis_bridge");
+    assert.equal(result.result.output.bridgeAdapter, "openclaw");
+    assert.equal(result.result.output.analysisStatus, "done");
+    assert.equal(result.result.output.findings[0], "analysis bridge invoked");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test("review.required analysis bridge output emits review validation (#1330)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-review-validation-"));
+  const bin = join(dir, "fake-review-bridge.mjs");
+  writeFileSync(bin, `#!/usr/bin/env node
+const response = {
+  status: "done",
+  summary: "PASS: source projection matches the requested helper boundary",
+  findings: ["PASS: helper boundary is isolated"],
+  risks: ["none"],
+  recommendations: ["merge"],
+  evidenceRefs: ["#1330"]
+};
+process.stdout.write(JSON.stringify({ text: JSON.stringify(response) }) + "\\n");
+`);
+  chmodSync(bin, 0o755);
+  try {
+    const reviewTask = {
+      id: "task-review-required",
+      intent: "analyze",
+      assignedWorkerId: "author-worker",
+      message: "Review the patch and return explicit PASS/FAIL with note.",
+      payload: {
+        mode: "analysis-only",
+        sourceOnly: true,
+        readOnlyValidation: true,
+        review: { required: true, targetLaneId: "lane-1" },
+      },
+    };
+    const result = handleTask(reviewTask, {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "builtin",
+      A2A_OPENCLAW_ANALYSIS_ENABLED: "1",
+      A2A_OPENCLAW_ANALYSIS_BIN: bin,
+      A2A_NODE_ID: "reviewer-node",
+    });
+
+    assert.equal(result.error, undefined);
+    assert.deepEqual(result.result.validations, [{
+      kind: "review",
+      verdict: "pass",
+      nodeId: "reviewer-node",
+      note: "source projection matches the requested helper boundary",
+    }]);
+
+    const { validateReviewEvidence } = await import("../dist/worker-review.js");
+    assert.equal(validateReviewEvidence({
+      id: reviewTask.id,
+      intent: "analyze",
+      status: "running",
+      requester: { id: "hub-a", kind: "node", role: "hub" },
+      target: { id: "author-worker", kind: "node", role: "analyst" },
+      targetNodeId: "author-worker",
+      assignedWorkerId: "author-worker",
+      claimedBy: "author-worker",
+      payload: reviewTask.payload,
+      createdAt: "2026-07-05T00:00:00.000Z",
+      updatedAt: "2026-07-05T00:00:00.000Z",
+    }, result.result), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("review.required analysis bridge omits validation when verdict is absent (#1330)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-review-validation-absent-"));
+  const bin = join(dir, "fake-review-bridge.mjs");
+  writeFileSync(bin, `#!/usr/bin/env node
+const response = {
+  status: "done",
+  summary: "source projection has observations but no verdict",
+  findings: ["helper boundary exists"],
+  risks: ["unknown"],
+  recommendations: ["inspect manually"]
+};
+process.stdout.write(JSON.stringify({ text: JSON.stringify(response) }) + "\\n");
+`);
+  chmodSync(bin, 0o755);
+  try {
+    const result = handleTask({
+      id: "task-review-no-verdict",
+      intent: "analyze",
+      assignedWorkerId: "author-worker",
+      message: "Review the patch.",
+      payload: {
+        mode: "analysis-only",
+        sourceOnly: true,
+        readOnlyValidation: true,
+        review: { required: true },
+      },
+    }, {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "builtin",
+      A2A_OPENCLAW_ANALYSIS_ENABLED: "1",
+      A2A_OPENCLAW_ANALYSIS_BIN: bin,
+      A2A_NODE_ID: "reviewer-node",
+    });
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.result.validations, undefined);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("non-review analysis bridge output does not emit review validation (#1330)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-review-validation-nonreview-"));
+  const bin = join(dir, "fake-review-bridge.mjs");
+  writeFileSync(bin, `#!/usr/bin/env node
+const response = { status: "done", summary: "PASS: ordinary analysis", findings: [] };
+process.stdout.write(JSON.stringify({ text: JSON.stringify(response) }) + "\\n");
+`);
+  chmodSync(bin, 0o755);
+  try {
+    const result = handleTask({
+      id: "task-review-not-required",
+      intent: "analyze",
+      assignedWorkerId: "workerbeta",
+      message: "Analyze only.",
+      payload: { mode: "analysis-only", sourceOnly: true, readOnlyValidation: true },
+    }, {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "builtin",
+      A2A_OPENCLAW_ANALYSIS_ENABLED: "1",
+      A2A_OPENCLAW_ANALYSIS_BIN: bin,
+      A2A_NODE_ID: "workerbeta",
+    });
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.result.validations, undefined);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("analysis bridge source projection blocks fail the task with stage/excerpt readback (#1257)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-source-projection-block-"));
+  const bin = join(dir, "source-projection-block.mjs");
+  writeFileSync(bin, `#!/usr/bin/env node
+const response = {
+  status: "blocked",
+  summary: "source-only local bridge blocked round-1257: no_source_files",
+  findings: ["sourceProjection quality=zero_files reason=no_source_files"],
+  risks: ["source-only local evidence contract was not fully satisfied"],
+  recommendations: ["retry with sourceBundle.files"],
+  evidenceRefs: [],
+  sourceProjection: {
+    quality: "zero_files",
+    budgetReason: "no_source_files",
+    canonicalFileCount: 0,
+    projectedFileCount: 0,
+    canonicalBytes: 0,
+    projectedBytes: 0,
+    droppedByReason: { empty_content: 2 },
+    warnings: ["skipped empty embedded source file: embedded:SUMMARY-ONLY.md", "skipped empty embedded source file: embedded:PAYLOAD.md"]
+  },
+  failureReadback: {
+    stage: "projection",
+    excerpt: "stage=projection quality=zero_files budgetReason=no_source_files canonicalFileCount=0 projectedFileCount=0 canonicalBytes=0 projectedBytes=0"
+  }
+};
+console.log(JSON.stringify({ payloads: [{ text: JSON.stringify(response) }] }));
+`);
+  chmodSync(bin, 0o755);
+  try {
+    const result = handleTask({
+      id: "task-source-projection-block",
+      intent: "analyze",
+      assignedWorkerId: "workeralpha",
+      message: "Analyze empty source bundle",
+      payload: {
+        mode: "analysis-only",
+        sourceOnly: true,
+        noLive: true,
+      },
+    }, {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "builtin",
+      A2A_OPENCLAW_ANALYSIS_ENABLED: "1",
+      A2A_OPENCLAW_ANALYSIS_BIN: bin,
+      A2A_NODE_ID: "workeralpha",
+    });
+
+    assert.equal(result.result, undefined);
+    assert.equal(result.error?.code, "source_projection_blocked");
+    assert.equal(result.error?.details.stage, "projection");
+    assert.match(result.error?.details.excerpt ?? "", /quality=zero_files/);
+    assert.deepEqual(result.error?.details.droppedByReason, { empty_content: 2 });
+    assert.deepEqual(result.error?.details.warnings, [
+      "skipped empty embedded source file: embedded:SUMMARY-ONLY.md",
+      "skipped empty embedded source file: embedded:PAYLOAD.md",
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("analysis bridge reports carrier stats at task receipt and payload-file write (#1272)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-source-carrier-stats-"));
+  const bin = join(dir, "source-carrier-stats.mjs");
+  writeFileSync(bin, `#!/usr/bin/env node
+const stats = JSON.parse(process.env.A2A_ANALYSIS_SOURCE_CARRIER_STATS || "{}");
+const response = {
+  status: "done",
+  summary: "carrier stats visible",
+  findings: ["source carrier stats visible to bridge"],
+  sourceProjection: { quality: "complete", sourceCarrierStats: stats },
+  evidenceRefs: []
+};
+console.log(JSON.stringify({ payloads: [{ text: JSON.stringify(response) }] }));
+`);
+  chmodSync(bin, 0o755);
+  try {
+    const result = handleTask({
+      id: "task-source-carrier-stats",
+      intent: "analyze",
+      assignedWorkerId: "workeralpha",
+      message: "Analyze carrier stats",
+      payload: {
+        mode: "analysis-only",
+        sourceOnly: true,
+        noLive: true,
+        sourceFiles: [{ path: "A.md", content: "aaa" }],
+        sourceBundle: { files: [{ path: "B.md", summary: "bbbb" }] },
+      },
+    }, {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "builtin",
+      A2A_OPENCLAW_ANALYSIS_ENABLED: "1",
+      A2A_OPENCLAW_ANALYSIS_BIN: bin,
+      A2A_NODE_ID: "workeralpha",
+    });
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.result.output.sourceCarrierStats.taskReceipt.sourceFiles, 1);
+    assert.equal(result.result.output.sourceCarrierStats.taskReceipt.sourceBundleFiles, 1);
+    assert.equal(result.result.output.sourceCarrierStats.payloadFile.totalFiles, 2);
+    assert.equal(result.result.output.sourceCarrierStats.lossyRecoveryUsed, false);
+    assert.equal(result.result.output.sourceProjection.sourceCarrierStats.payloadFile.totalBytes, 7);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("analysis bridge fails closed when lossy JSON recovery reports zero_files (#1272)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-lossy-recovery-"));
+  const bin = join(dir, "lossy-recovery.mjs");
+  writeFileSync(bin, `#!/usr/bin/env node
+const response = {
+  status: "blocked",
+  summary: "zero files after lossy recovery",
+  sourceProjection: { quality: "zero_files", canonicalFileCount: 0, projectedFileCount: 0 },
+};
+console.log(JSON.stringify({ payloads: [{ text: "truncated payload prefix sourceFiles=[lost] " + JSON.stringify(response) + " trailing noise" }] }));
+`);
+  chmodSync(bin, 0o755);
+  try {
+    const result = handleTask({
+      id: "task-lossy-recovery",
+      intent: "analyze",
+      assignedWorkerId: "workeralpha",
+      message: "Analyze lossy recovery",
+      payload: {
+        mode: "analysis-only",
+        sourceOnly: true,
+        noLive: true,
+        sourceFiles: [{ path: "A.md", content: "aaa" }],
+      },
+    }, {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "builtin",
+      A2A_OPENCLAW_ANALYSIS_ENABLED: "1",
+      A2A_OPENCLAW_ANALYSIS_BIN: bin,
+      A2A_NODE_ID: "workeralpha",
+    });
+
+    assert.equal(result.result, undefined);
+    assert.equal(result.error?.code, "payload_recovery_lossy");
+    assert.equal(result.error?.details.stage, "payload_recovery");
+    assert.equal(result.error?.details.sourceCarrierStats.taskReceipt.sourceFiles, 1);
+    assert.equal(result.error?.details.recovery.lossy, true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("analysis bridge .mjs commands are invoked through the current Node binary for Termux service contexts (#1141)", () => {
+  const invocation = __test.resolveNodeScriptInvocation("/data/data/com.termux/files/home/a2a-broker-worker/scripts/claude-a2a-patch-bridge.mjs", ["agent", "--json"]);
+
+  assert.equal(invocation.command, process.execPath);
+  assert.deepEqual(invocation.args, ["/data/data/com.termux/files/home/a2a-broker-worker/scripts/claude-a2a-patch-bridge.mjs", "agent", "--json"]);
+});
+
+test("analysis bridge non-JS commands keep direct invocation", () => {
+  const invocation = __test.resolveNodeScriptInvocation("openclaw", ["agent", "--json"]);
+
+  assert.equal(invocation.command, "openclaw");
+  assert.deepEqual(invocation.args, ["agent", "--json"]);
+});
+
+test("Termux glibc node wrappers use the node wrapper instead of process.execPath loader (#1141)", () => {
+  const invocation = __test.resolveNodeScriptInvocation("/data/data/com.termux/files/home/a2a-broker-worker/scripts/claude-a2a-patch-bridge.mjs", ["agent"], {}, {
+    execPath: "/data/data/com.termux/files/usr/glibc/lib/ld-linux-aarch64.so.1",
+    argv0: "/data/data/com.termux/files/usr/bin/node.real",
+  });
+
+  assert.equal(invocation.command, "/data/data/com.termux/files/usr/bin/node");
+  assert.deepEqual(invocation.args, ["/data/data/com.termux/files/home/a2a-broker-worker/scripts/claude-a2a-patch-bridge.mjs", "agent"]);
+});
+
+test("Claude bridge env is attributed as claude_code without OpenClaw success labels (#948)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-claude-telemetry-"));
+  const bin = join(dir, "claude-a2a-analysis-bridge.mjs");
+  writeFileSync(bin, `#!/usr/bin/env node
+const response = {
+  status: "done",
+  summary: "Claude bridge telemetry reached analysis bridge",
+  findings: ["claude bridge invoked"],
+  risks: ["none"],
+  recommendations: ["continue"],
+  evidenceRefs: ["#948"],
+  recoverySource: "direct_stdout",
+  bridgeAdapter: "claude_code",
+  requestedModel: "openai-codex/gpt-5.5",
+  requestedThinking: "low",
+  actualRuntimeModel: "claude-opus-4-8[1m]",
+  modelInheritanceMode: "metadata_only",
+  claudeModelArgumentApplied: false,
+  modelInheritanceNote: "Claude Code bridge preserves model metadata without passing --model"
+};
+process.stdout.write(JSON.stringify({ payloads: [{ text: JSON.stringify(response) }] }) + "\\n");
+`);
+  chmodSync(bin, 0o755);
+  try {
+    const result = handleTask({
+      id: "task-claude-telemetry",
+      intent: "analyze",
+      assignedWorkerId: "workeralpha",
+      message: "Analyze Claude bridge sourceOnly evidence",
+      payload: {
+        mode: "analysis-only",
+        sourceOnly: true,
+        noLive: true,
+      },
+    }, {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "builtin",
+      A2A_OPENCLAW_ANALYSIS_ENABLED: "1",
+      A2A_OPENCLAW_ANALYSIS_BIN: bin,
+      A2A_CLAUDE_CODE_BIN: "/usr/bin/claude",
+      A2A_NODE_ID: "workeralpha",
+    });
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.result.output.analysisKind, "analysis_bridge");
+    assert.equal(result.result.output.bridgeAdapter, "claude_code");
+    assert.equal(result.result.output.bridgeCommand, "claude-a2a-analysis-bridge.mjs");
+    assert.equal(result.result.output.analysisStatus, "done");
+    assert.equal(result.result.output.recoverySource, "direct_stdout");
+    assert.equal(result.result.output.bridgeReportedAdapter, "claude_code");
+    assert.equal(result.result.output.requestedModel, "openai-codex/gpt-5.5");
+    assert.equal(result.result.output.requestedThinking, "low");
+    assert.equal(result.result.output.actualRuntimeModel, "claude-opus-4-8[1m]");
+    assert.equal(result.result.output.modelInheritanceMode, "metadata_only");
+    assert.equal(result.result.output.claudeModelArgumentApplied, false);
+    assert.match(result.result.output.modelInheritanceNote, /preserves model metadata/);
+    assert.equal(result.result.note, "read-only A2A analysis completed through analysis bridge");
+    assert.doesNotMatch(result.result.note, /OpenClaw/);
+    assert.doesNotMatch(JSON.stringify(result.result.output), /openclaw_bridge/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("Claude bridge prose recovery source is preserved through task handler", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-claude-prose-recovery-"));
+  const bin = join(dir, "claude-a2a-analysis-bridge.mjs");
+  writeFileSync(bin, `#!/usr/bin/env node
+const response = {
+  status: "done",
+  summary: "Claude prose was recovered as analysis",
+  findings: ["recovered Claude Code prose opinion"],
+  risks: ["strict JSON was not emitted"],
+  recommendations: ["preserve recovery source"],
+  evidenceRefs: ["claude-code:result"],
+  recoverySource: "claude_result_text"
+};
+process.stdout.write(JSON.stringify({ payloads: [{ text: JSON.stringify(response) }] }) + "\\n");
+`);
+  chmodSync(bin, 0o755);
+  try {
+    const result = handleTask({
+      id: "task-claude-prose-recovery",
+      intent: "analyze",
+      assignedWorkerId: "workereta",
+      message: "Analyze Claude Code prose recovery evidence",
+      payload: {
+        mode: "analysis-only",
+        sourceOnly: true,
+        noLive: true,
+      },
+    }, {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "builtin",
+      A2A_OPENCLAW_ANALYSIS_ENABLED: "1",
+      A2A_OPENCLAW_ANALYSIS_BIN: bin,
+      A2A_CLAUDE_CODE_BIN: "/usr/bin/claude",
+      A2A_NODE_ID: "workereta",
+    });
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.result.output.bridgeAdapter, "claude_code");
+    assert.equal(result.result.output.analysisStatus, "done");
+    assert.equal(result.result.output.recoverySource, "claude_result_text");
+    assert.deepEqual(result.result.output.findings, ["recovered Claude Code prose opinion"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test("analysis bridge fails closed with missing bridge artifact before Node spawn (#1147)", () => {
+  const missingBin = join(tmpdir(), `missing-workertheta-source-analysis-bridge-${Date.now()}.mjs`);
+  const result = handleTask({
+    id: "task-workertheta-missing-bridge",
+    intent: "analyze",
+    assignedWorkerId: "workertheta",
+    message: "Analyze no-live bundle",
+    payload: {
+      mode: "analysis-only",
+      sourceOnly: true,
+      noLive: true,
+      sourceBundle: { files: [{ repo: "ops-live-check", path: "health-check-request.md", content: "runId: missing-bridge" }] },
+    },
+  }, {
+    PATH: process.env.PATH,
+    A2A_EXECUTOR_MODE: "builtin",
+    A2A_OPENCLAW_ANALYSIS_ENABLED: "1",
+    A2A_OPENCLAW_ANALYSIS_BIN: missingBin,
+    A2A_NODE_ID: "workertheta",
+  });
+
+  assert.equal(result.error?.code, "openclaw_analysis_bridge_missing");
+  assert.equal(result.error?.details.failureCategory, "missing_bridge_artifact");
+  assert.equal(result.error?.details.bridgeCommand, missingBin);
+});
+
+test("Hermes source-only analysis bridge receives structured task files when prompt payload is truncated", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a2a-hermes-structured-analysis-"));
+  const bin = join(dir, "workertheta-source-analysis-bridge.mjs");
+  writeFileSync(bin, `#!/usr/bin/env node
+import { readFileSync } from "node:fs";
+const payload = JSON.parse(readFileSync(process.env.A2A_ANALYSIS_PAYLOAD_FILE, "utf8"));
+const task = JSON.parse(readFileSync(process.env.A2A_ANALYSIS_TASK_FILE, "utf8"));
+const response = {
+  status: payload.noLive === true && payload.sourceOnly === true && Array.isArray(payload.sourceBundle?.files) ? "done" : "blocked",
+  summary: "Hermes source-only bridge read structured task file",
+  findings: [
+    "round=" + payload.parentRoundId,
+    "role=" + payload.dialecticRole,
+    "files=" + String(payload.sourceBundle?.files?.length || 0),
+    "task=" + task.id,
+  ],
+  risks: [],
+  recommendations: ["keep structured env file handoff"],
+  evidenceRefs: [payload.sourceBundle.files[0].path],
+  sourceProjection: { quality: "partial", canonicalFileCount: payload.sourceBundle.files.length, projectedFileCount: payload.sourceBundle.files.length },
+  bridgeAdapter: "hermes"
+};
+process.stdout.write(JSON.stringify({ payloads: [{ text: JSON.stringify(response) }] }) + "\\n");
+`);
+  chmodSync(bin, 0o755);
+  try {
+    const result = handleTask({
+      id: "task-workertheta-hermes-source-only",
+      intent: "analyze",
+      assignedWorkerId: "workertheta",
+      message: "Analyze large source-only bundle",
+      payload: {
+        mode: "analysis-only",
+        roundMode: "a2ad",
+        parentRoundId: "round-large-payload",
+        dialecticRole: "synthesis",
+        sourceOnly: true,
+        noLive: true,
+        sourceBundle: {
+          files: [{
+            repo: "jinwon-int/ccc-node",
+            path: "issue-190-pr192-full.patch",
+            content: "x".repeat(40000),
+          }],
+        },
+      },
+    }, {
+      PATH: process.env.PATH,
+      A2A_EXECUTOR_MODE: "builtin",
+      A2A_HERMES_ANALYSIS_ENABLED: "1",
+      A2A_HERMES_ANALYSIS_BIN: bin,
+      A2A_WORKER_RUNTIME_FLAVOR: "hermes-agent-source-only",
+      A2A_NODE_ID: "workertheta",
+      A2A_OPENCLAW_ANALYSIS_TIMEOUT_SEC: "1",
+    });
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.result.output.analysisKind, "analysis_bridge");
+    assert.equal(result.result.output.bridgeAdapter, "hermes");
+    assert.equal(result.result.output.bridgeCommand, "workertheta-source-analysis-bridge.mjs");
+    assert.equal(result.result.output.bridgeReportedAdapter, "hermes");
+    assert.equal(result.result.output.analysisStatus, "done");
+    assert.equal(result.result.output.noLive, true);
+    assert.equal(result.result.output.sourceOnly, true);
+    assert.equal(result.result.output.role, "synthesis");
+    assert.match(result.result.output.findings.join("\n"), /files=1/);
+    assert.match(result.result.output.findings.join("\n"), /round=round-large-payload/);
+    assert.equal(result.result.output.sourceProjection.quality, "partial");
+    assert.equal(result.result.output.sourceProjection.canonicalFileCount, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test("Hermes patch profile rejects legacy OPENCLAW_MODEL deepseek flash before docker runner execution (#860)", () => {
+  const result = handleTask(patchTask(), {
+    A2A_EXECUTOR_MODE: "docker",
+    A2A_DOCKER_RUNNER_BIN: "this-must-not-run",
+    A2A_DOCKER_RUNNER_PATCH_COMMAND_PROFILE: "hermes",
+    OPENCLAW_MODEL: "deepseek/deepseek-v4-flash",
+  });
+
+  assert.equal(result.error?.code, "worker_model_not_supported_by_profile");
+  assert.equal(result.error?.details.profile, "hermes");
+  assert.equal(result.error?.details.canonicalModel, "deepseek/deepseek-v4-flash");
+});
+
+test("Hermes patch profile rejects later legacy model drift even when an earlier env model is supported (#860)", () => {
+  const result = handleTask(patchTask(), {
+    A2A_EXECUTOR_MODE: "docker",
+    A2A_DOCKER_RUNNER_BIN: "this-must-not-run",
+    A2A_DOCKER_RUNNER_PATCH_COMMAND_PROFILE: "hermes",
+    A2A_HERMES_DEFAULT_MODEL: "openai-codex/gpt-5.5",
+    OPENCLAW_MODEL: "deepseek/deepseek-v4-flash",
+  });
+
+  assert.equal(result.error?.code, "worker_model_not_supported_by_profile");
+  assert.equal(result.error?.details.modelSource, "env");
+  assert.equal(result.error?.details.canonicalModel, "deepseek/deepseek-v4-flash");
+});
+
+test("Hermes plugin preset tasks reject runner env model drift before plugin execution (#860)", () => {
+  const result = handleTask(patchTask({
+    payload: {
+      repo: "jinwon-int/openclaw-plugin-a2a",
+      runnerPreset: "openclaw-plugin-a2a-dev",
+    },
+  }), {
+    A2A_EXECUTOR_MODE: "docker",
+    A2A_DOCKER_RUNNER_BIN: "this-must-not-run",
+    A2A_DOCKER_RUNNER_PATCH_COMMAND_PROFILE: "hermes",
+    A2A_HERMES_DEFAULT_MODEL: "openai-codex/gpt-5.5",
+    A2A_DOCKER_RUNNER_WORKER_MODEL: "deepseek/deepseek-v4-flash",
+  });
+
+  assert.equal(result.error?.code, "worker_model_not_supported_by_profile");
+  assert.equal(result.error?.details.modelSource, "env");
+  assert.equal(result.error?.details.canonicalModel, "deepseek/deepseek-v4-flash");
+});
+
+test("github-verify read-only tasks with plugin-only scope return structured Block evidence instead of executor config error (#860)", () => {
+  const result = handleTask({
+    id: "task-readonly-verify",
+    intent: "verify",
+    message: "Verify source-only advisory sidecar guardrails",
+    payload: {
+      mode: "github-verify",
+      repo: "jinwon-int/a2a-nexus",
+      issue: "#764",
+      issueUrl: "https://github.com/jinwon-int/a2a-nexus/issues/764",
+      readOnlyValidation: true,
+      forbidNewPr: true,
+      sourceOnly: true,
+      noLive: true,
+    },
+  }, {
+    A2A_EXECUTOR_MODE: "auto",
+    A2A_DOCKER_RUNNER_SCOPE: "plugin-only",
+  });
+
+  assert.equal(result.error, undefined);
+  assert.equal(result.result.output.analysisStatus, "blocked");
+  assert.equal(result.result.output.blockReason, "github_readonly_executor_not_configured");
+  assert.equal(result.result.output.noLive, true);
+  assert.equal(result.result.output.sourceOnly, true);
+});

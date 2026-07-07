@@ -1,0 +1,162 @@
+{
+  "kind": "a2a-broker.terminal-brief-finalizer-handoff.fixture",
+  "version": 1,
+  "mode": "read-only/no-live",
+  "brokerOfRecordId": "brokeralpha",
+  "finalizerOwner": "brokeralpha",
+  "parentRoundId": "round-695-no-live",
+  "expectedWorkers": ["workergamma", "workerbeta", "workeralpha"],
+  "expectedTotal": 3,
+  "sidecar": {
+    "spool": [
+      {
+        "schema": "a2a.terminalBrief.hermesmobilealphaAdapter.spool.v1",
+        "writtenAt": "2026-05-18T11:00:00.000Z",
+        "operator": "mobilealpha",
+        "envelopeId": "terminal-brief-workergamma",
+        "dedupeKey": "terminal-brief-workergamma",
+        "taskId": "task-workergamma",
+        "worker": "workergamma",
+        "status": "succeeded",
+        "title": "A2A Terminal Brief 완료: workergamma(1/3)",
+        "text": "A2A Terminal Brief 완료: workergamma(1/3)\nRequired receipt proof: current_session_visible",
+        "safety": {
+          "providerSend": false,
+          "terminalAck": false,
+          "dryRunOnly": true
+        }
+      },
+      {
+        "schema": "a2a.terminalBrief.hermesmobilealphaAdapter.spool.v1",
+        "writtenAt": "2026-05-18T11:01:00.000Z",
+        "operator": "mobilealpha",
+        "envelopeId": "terminal-brief-workerbeta",
+        "dedupeKey": "terminal-brief-workerbeta",
+        "taskId": "task-workerbeta",
+        "worker": "workerbeta",
+        "status": "succeeded",
+        "title": "A2A Terminal Brief 완료: workerbeta(2/3)",
+        "text": "A2A Terminal Brief 완료: workerbeta(2/3)\nRequired receipt proof: current_session_visible",
+        "safety": {
+          "providerSend": false,
+          "terminalAck": false,
+          "dryRunOnly": true
+        }
+      },
+      {
+        "schema": "a2a.terminalBrief.hermesmobilealphaAdapter.spool.v1",
+        "writtenAt": "2026-05-18T11:02:00.000Z",
+        "operator": "mobilealpha",
+        "envelopeId": "terminal-brief-workeralpha",
+        "dedupeKey": "terminal-brief-workeralpha",
+        "taskId": "task-workeralpha",
+        "worker": "workeralpha",
+        "status": "succeeded",
+        "title": "A2A Terminal Brief 완료: workeralpha(3/3)",
+        "text": "A2A Terminal Brief 완료: workeralpha(3/3)\nRequired receipt proof: current_session_visible",
+        "safety": {
+          "providerSend": false,
+          "terminalAck": false,
+          "dryRunOnly": true
+        }
+      }
+    ],
+    "receipts": [
+      {
+        "ackTerminalEvent": false,
+        "terminalReceiptStatus": "produced",
+        "receiptId": "hermes-mobilealpha:mobilealpha:terminal-brief-workeralpha",
+        "reason": "spooled for mobilealpha review; operator-visible receipt is not confirmed"
+      }
+    ]
+  },
+  "events": [
+    {
+      "id": "task-workergamma-succeeded-20260518T110000Z",
+      "kind": "task.terminal",
+      "taskEventId": 1,
+      "payload": {
+        "taskId": "task-workergamma",
+        "status": "succeeded",
+        "parentRoundId": "round-695-no-live",
+        "originBrokerId": "brokeralpha",
+        "brokerOfRecordId": "brokeralpha",
+        "worker": "workergamma",
+        "repo": "jinwon-int/a2a-broker",
+        "issue": 695,
+        "taskBrief": "Terminal Brief finalizer handoff fixture lane 1",
+        "prUrl": "https://github.com/jinwon-int/a2a-broker/pull/701",
+        "parentRoundProgress": 1,
+        "parentRoundTotal": 3,
+        "createdAt": "2026-05-18T11:00:00.000Z",
+        "updatedAt": "2026-05-18T11:00:00.000Z",
+        "completedAt": "2026-05-18T11:00:00.000Z"
+      },
+      "createdAt": "2026-05-18T11:00:00.000Z",
+      "receipt": {
+        "status": "produced",
+        "updatedAt": "2026-05-18T11:00:00.000Z",
+        "receiptId": "hermes-mobilealpha:mobilealpha:task-workergamma"
+      },
+      "attempts": 0
+    },
+    {
+      "id": "task-workerbeta-succeeded-20260518T110100Z",
+      "kind": "task.terminal",
+      "taskEventId": 2,
+      "payload": {
+        "taskId": "task-workerbeta",
+        "status": "succeeded",
+        "parentRoundId": "round-695-no-live",
+        "originBrokerId": "brokeralpha",
+        "brokerOfRecordId": "brokeralpha",
+        "worker": "workerbeta",
+        "repo": "jinwon-int/a2a-broker",
+        "issue": 695,
+        "taskBrief": "Terminal Brief finalizer handoff fixture lane 2",
+        "doneUrl": "https://github.com/jinwon-int/a2a-broker/issues/695#issuecomment-workerbeta-done",
+        "parentRoundProgress": 2,
+        "parentRoundTotal": 3,
+        "createdAt": "2026-05-18T11:01:00.000Z",
+        "updatedAt": "2026-05-18T11:01:00.000Z",
+        "completedAt": "2026-05-18T11:01:00.000Z"
+      },
+      "createdAt": "2026-05-18T11:01:00.000Z",
+      "receipt": {
+        "status": "produced",
+        "updatedAt": "2026-05-18T11:01:00.000Z",
+        "receiptId": "hermes-mobilealpha:mobilealpha:task-workerbeta"
+      },
+      "attempts": 0
+    },
+    {
+      "id": "task-workeralpha-succeeded-20260518T110200Z",
+      "kind": "task.terminal",
+      "taskEventId": 3,
+      "payload": {
+        "taskId": "task-workeralpha",
+        "status": "succeeded",
+        "parentRoundId": "round-695-no-live",
+        "originBrokerId": "brokeralpha",
+        "brokerOfRecordId": "brokeralpha",
+        "worker": "workeralpha",
+        "repo": "jinwon-int/a2a-broker",
+        "issue": 695,
+        "taskBrief": "Terminal Brief finalizer handoff fixture lane 3",
+        "prUrl": "https://github.com/jinwon-int/a2a-broker/pull/702",
+        "parentRoundProgress": 3,
+        "parentRoundTotal": 3,
+        "createdAt": "2026-05-18T11:02:00.000Z",
+        "updatedAt": "2026-05-18T11:02:00.000Z",
+        "completedAt": "2026-05-18T11:02:00.000Z"
+      },
+      "createdAt": "2026-05-18T11:02:00.000Z",
+      "receipt": {
+        "status": "produced",
+        "updatedAt": "2026-05-18T11:02:00.000Z",
+        "receiptId": "hermes-mobilealpha:mobilealpha:task-workeralpha"
+      },
+      "attempts": 0
+    }
+  ]
+}
